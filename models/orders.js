@@ -13,6 +13,7 @@ const orderItemSchema = new mongoose.Schema(
 
 const orderSchema = new mongoose.Schema(
   {
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: "users" }, // Optional for guest orders
     items: { type: [orderItemSchema], required: true },
     customer: {
       name: { type: String },
@@ -34,6 +35,7 @@ const orderSchema = new mongoose.Schema(
     paymentMethod: { type: String },
     paymentDetails: { type: mongoose.Schema.Types.Mixed, default: {} },
     notes: { type: String },
+    isGuest: { type: Boolean, default: false }, // Track if order is from guest
   },
   { timestamps: true }
 );

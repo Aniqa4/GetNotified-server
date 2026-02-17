@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const controller = require("../controllers/products.controller");
+const authenticateToken = require("../middleware/authenticateToken");
 
 // Get all products
 router.get("/products", controller.getProducts);
@@ -24,15 +25,15 @@ router.get("/new-arrivals", controller.newArrivals);
 router.get("/products-by-category/:id", controller.productsByCategoryId);
 
 // Add a new product
-router.post("/add-product", controller.addProduct);
+router.post("/add-product", authenticateToken, controller.addProduct);
 
 // Update product by _id
-router.put("/update-product/:id", controller.updateProduct);
+router.put("/update-product/:id", authenticateToken, controller.updateProduct);
 
 // Delete product by _id
-router.delete("/delete-product/:id", controller.deleteProduct);
+router.delete("/delete-product/:id", authenticateToken, controller.deleteProduct);
 
 // Set/unset featured product (PATCH)
-router.patch("/products/:id/featured", controller.setFeatured);
+router.patch("/products/:id/featured", authenticateToken, controller.setFeatured);
 
 module.exports = router;

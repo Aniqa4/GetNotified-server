@@ -59,16 +59,34 @@ exports.addOrder = async (req, res) => {
     const { items, customer, paymentMethod, notes } = req.body;
     const { prepared, total } = await validateAndPrepareItems(items);
 
+    // Validate customer information
+    if (!customer || !customer.name || !customer.email) {
+      return res.status(400).send({ 
+        message: "Customer name and email are required" 
+      });
+    }
+
     // reduce stock
     await applyStockChange(prepared, -1);
 
-    const order = new Order({
+    const orderData = {
       items: prepared,
       customer,
       totalAmount: total,
       paymentMethod,
       notes,
-    });
+    };
+
+    // If user is authenticated, add userId and set isGuest to false
+    if (req.user && req.user.userId) {
+      orderData.userId = req.user.userId;
+      orderData.isGuest = false;
+    } else {
+      // Order is from a guest
+      orderData.isGuest = true;
+    }
+
+    const order = new Order(orderData);
 
     const saved = await order.save();
     res.status(201).send(saved);
@@ -82,6 +100,18 @@ exports.addOrder = async (req, res) => {
 exports.getOrders = async (req, res) => {
   try {
     const result = await Order.find().sort({ createdAt: -1 });
+    res.send(result);
+  } catch (error) {
+    res.status(500).send(error);
+  }
+};
+
+// Get orders by user ID
+exports.getOrdersByUserId = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const result = await Order.find({ userId }).sort({ createdAt: -1 });
+    if (result.length === 0) return res.status(404).send({ message: "No orders found for this user" });
     res.send(result);
   } catch (error) {
     res.status(500).send(error);

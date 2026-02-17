@@ -17,6 +17,7 @@ connectMongoDB(
 );
 
 // Routes
+app.use(require("./routes/auth.routes"));
 app.use(require("./routes/categories.routes"));
 app.use(require("./routes/products.routes"));
 app.use(require("./routes/orders.routes"));

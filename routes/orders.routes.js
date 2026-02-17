@@ -1,19 +1,24 @@
 const express = require("express");
 const router = express.Router();
 const controller = require("../controllers/orders.controller");
+const authenticateToken = require("../middleware/authenticateToken");
+const optionalAuth = require("../middleware/optionalAuth");
 
 router.get("/orders", controller.getOrders);
 
+router.get("/orders/user/:userId", controller.getOrdersByUserId);
+
 router.get("/orders/:id", controller.getOrderById);
 
-router.post("/orders", controller.addOrder);
+// Allow both authenticated and guest users to create orders
+router.post("/orders", optionalAuth, controller.addOrder);
 
-router.put("/orders/:id", controller.updateOrder);
+router.put("/orders/:id", authenticateToken, controller.updateOrder);
 
-router.patch("/orders/:id/status", controller.updateOrderStatus);
+router.patch("/orders/:id/status", authenticateToken, controller.updateOrderStatus);
 
-router.patch("/orders/:id/payment", controller.updatePaymentStatus);
+router.patch("/orders/:id/payment", authenticateToken, controller.updatePaymentStatus);
 
-router.delete("/orders/:id", controller.deleteOrder);
+router.delete("/orders/:id", authenticateToken, controller.deleteOrder);
 
 module.exports = router;
