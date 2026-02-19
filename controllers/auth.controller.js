@@ -119,57 +119,56 @@ const googleSignUp = async (req, res) => {
       return res.status(400).json({ message: "Google token is required" });
     }
 
-    // Verify token with Google
     const ticket = await googleClient.verifyIdToken({
       idToken: token,
       audience: process.env.GOOGLE_CLIENT_ID,
     });
 
     const payload = ticket.getPayload();
-    const { sub: googleId, email, name, picture } = payload;
 
-    // Check if user exists
+    if (!payload) {
+      return res.status(400).json({ message: "Invalid Google token" });
+    }
+
+    const { sub: googleId, email, name } = payload;
+
     let user = await User.findOne({
       $or: [{ email }, { googleId }],
     });
 
     if (user) {
-      // User exists, check if they need to link Google
       if (!user.googleId) {
         user.googleId = googleId;
         user.authProvider = "google";
         await user.save();
       }
     } else {
-      // Create new user
-      user = new User({
+      user = await User.create({
         name: name || email.split("@")[0],
         email,
         googleId,
         authProvider: "google",
       });
-
-      await user.save();
     }
 
-    // Generate JWT token
-    const jwtToken = generateToken(user._id, user.email, user.role);
+    const jwtToken = jwt.sign(
+      { userId: user._id },
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" }
+    );
 
-    res.status(200).json({
-      message: user.createdAt === user.updatedAt ? "User registered with Google" : "Google sign in successful",
+    return res.status(200).json({
       token: jwtToken,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
+      user,
     });
   } catch (error) {
-    console.error("Google Sign Up Error:", error);
-    res.status(500).json({ message: "Server error during Google sign up" });
+    console.error("Google signup error:", error);
+    return res.status(500).json({
+      message: error.message,
+    });
   }
 };
+
 
 // Get User Profile
 const getProfile = async (req, res) => {
