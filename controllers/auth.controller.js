@@ -2,7 +2,7 @@ const User = require("../models/users");
 const jwt = require("jsonwebtoken");
 const { OAuth2Client } = require("google-auth-library");
 
-const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID); 
 
 // Generate JWT Token
 const generateToken = (userId, email, role) => {
