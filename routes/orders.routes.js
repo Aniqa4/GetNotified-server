@@ -4,11 +4,11 @@ const controller = require("../controllers/orders.controller");
 const authenticateToken = require("../middleware/authenticateToken");
 const optionalAuth = require("../middleware/optionalAuth");
 
-router.get("/orders", controller.getOrders);
+router.get("/orders", authenticateToken, controller.getOrders);
 
-router.get("/orders/user/:userId", controller.getOrdersByUserId);
+router.get("/orders/user/:userId", authenticateToken, controller.getOrdersByUserId);
 
-router.get("/orders/:id", controller.getOrderById);
+router.get("/orders/:id", authenticateToken, controller.getOrderById);
 
 // Allow both authenticated and guest users to create orders
 router.post("/orders", optionalAuth, controller.addOrder);
