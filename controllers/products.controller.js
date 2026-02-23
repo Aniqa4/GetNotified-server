@@ -1,4 +1,5 @@
 const Product = require("../models/products");
+const { sendProductNotification } = require("../utils/notificationService");
 
 // Get all products
 exports.getProducts = async (req, res) => {
@@ -174,6 +175,13 @@ exports.productsByCategoryId = async (req, res) => {
 exports.addProduct = async (req, res) => {
   try {
     const result = await Product.create(req.body);
+    
+    // Emit notification via socket.io
+    const io = req.app.get("io");
+    if (io) {
+      sendProductNotification(io, result);
+    }
+    
     res.send(result);
   } catch (error) {
     res.status(500).send(error);

@@ -1,5 +1,6 @@
 const Order = require("../models/orders");
 const Product = require("../models/products");
+const { sendOrderNotification, sendOrderStatusNotification, sendPaymentStatusNotification } = require("../utils/notificationService");
 
 const ALLOWED_ORDER_STATUSES = ["pending", "processing", "shipped", "delivered", "cancelled"];
 const ALLOWED_PAYMENT_STATUSES = ["pending", "paid", "failed", "refunded"];
@@ -89,6 +90,13 @@ exports.addOrder = async (req, res) => {
     const order = new Order(orderData);
 
     const saved = await order.save();
+    
+    // Emit notification via socket.io
+    const io = req.app.get("io");
+    if (io) {
+      sendOrderNotification(io, saved, req.user?.userId);
+    }
+    
     res.status(201).send(saved);
   } catch (error) {
     if (error && error.status) return res.status(error.status).send({ message: error.message });
@@ -195,6 +203,13 @@ exports.updateOrderStatus = async (req, res) => {
     }
 
     const saved = await order.save();
+    
+    // Emit notification via socket.io
+    const io = req.app.get("io");
+    if (io) {
+      sendOrderStatusNotification(io, saved, oldStatus, orderStatus, order.userId);
+    }
+    
     res.send(saved);
   } catch (error) {
     if (error && error.status) return res.status(error.status).send({ message: error.message });
@@ -211,6 +226,7 @@ exports.updatePaymentStatus = async (req, res) => {
     const order = await Order.findById(req.params.id);
     if (!order) return res.status(404).send({ message: "Order not found" });
 
+    const oldPaymentStatus = order.paymentStatus;
     order.paymentStatus = paymentStatus;
     if (paymentDetails) order.paymentDetails = paymentDetails;
 
@@ -224,6 +240,13 @@ exports.updatePaymentStatus = async (req, res) => {
     }
 
     const saved = await order.save();
+    
+    // Emit notification via socket.io
+    const io = req.app.get("io");
+    if (io) {
+      sendPaymentStatusNotification(io, saved, oldPaymentStatus, paymentStatus, order.userId);
+    }
+    
     res.send(saved);
   } catch (error) {
     if (error && error.status) return res.status(error.status).send({ message: error.message });

@@ -1,15 +1,28 @@
 const express = require("express");
 const cors = require("cors");
+const http = require("http");
+const socketIO = require("socket.io");
 require("dotenv").config();
 
 const { connectMongoDB } = require("./connectDB");
 
 const app = express();
+const server = http.createServer(app);
+const io = socketIO(server, {
+  cors: {
+    origin: "*",
+    methods: ["GET", "POST"],
+  },
+});
+
 const port = process.env.PORT || 5000;
 
 //middlewares
 app.use(cors());
 app.use(express.json());
+
+// Make io accessible to route handlers
+app.set("io", io);
 
 //connection to mongoDb
 connectMongoDB(
@@ -26,6 +39,21 @@ app.get("/", (req, res) => {
   res.send("Hello World!");
 });
 
-app.listen(port, () => {
+// Socket.io connection handling
+io.on("connection", (socket) => {
+  console.log("A user connected:", socket.id);
+
+  // User joins their personal room for targeted notifications
+  socket.on("user:join", (userId) => {
+    socket.join(`user:${userId}`);
+    console.log(`User ${userId} joined their room`);
+  });
+
+  socket.on("disconnect", () => {
+    console.log("A user disconnected:", socket.id);
+  });
+});
+
+server.listen(port, () => {
   console.log(`Server is running at port ${port}`);
 });
