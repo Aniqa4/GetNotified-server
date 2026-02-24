@@ -34,6 +34,7 @@ app.use(require("./routes/auth.routes"));
 app.use(require("./routes/categories.routes"));
 app.use(require("./routes/products.routes"));
 app.use(require("./routes/orders.routes"));
+app.use("/notifications", require("./routes/notifications.routes"));
 
 app.get("/", (req, res) => {
   res.send("Hello World!");
