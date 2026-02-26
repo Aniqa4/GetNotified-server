@@ -3,7 +3,7 @@ const Notification = require("../models/notifications");
 // Get all notifications for a user
 exports.getNotifications = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { limit = 20, page = 1 } = req.query;
 
     const skip = (page - 1) * limit;
@@ -38,7 +38,7 @@ exports.getNotifications = async (req, res) => {
 // Get unread notifications count
 exports.getUnreadCount = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
 
     const unreadCount = await Notification.countDocuments({
       userId,
@@ -62,7 +62,7 @@ exports.getUnreadCount = async (req, res) => {
 exports.markAsRead = async (req, res) => {
   try {
     const { notificationId } = req.params;
-    const userId = req.user.id;
+    const userId = req.user.userId;
 
     const notification = await Notification.findOneAndUpdate(
       { _id: notificationId, userId },
@@ -94,7 +94,7 @@ exports.markAsRead = async (req, res) => {
 // Mark all notifications as read for a user
 exports.markAllAsRead = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
 
     await Notification.updateMany({ userId, isRead: false }, { isRead: true });
 
@@ -115,7 +115,7 @@ exports.markAllAsRead = async (req, res) => {
 exports.deleteNotification = async (req, res) => {
   try {
     const { notificationId } = req.params;
-    const userId = req.user.id;
+    const userId = req.user.userId;
 
     const notification = await Notification.findOneAndDelete({
       _id: notificationId,
@@ -182,7 +182,7 @@ exports.createNotification = async (req, res) => {
 // Get notifications by action type
 exports.getNotificationsByType = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { actionType, limit = 20, page = 1 } = req.query;
 
     const skip = (page - 1) * limit;
