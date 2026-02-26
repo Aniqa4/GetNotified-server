@@ -186,7 +186,7 @@ exports.addProduct = async (req, res) => {
           "addProduct: no userId available on req.user, notification will not be saved"
         );
       }
-      sendProductNotification(io, result, userId);
+      await sendProductNotification(io, result, userId);
     }
     
     res.send(result);
