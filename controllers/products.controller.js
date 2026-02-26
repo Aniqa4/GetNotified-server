@@ -176,10 +176,17 @@ exports.addProduct = async (req, res) => {
   try {
     const result = await Product.create(req.body);
     
-    // Emit notification via socket.io
+    // Emit notification via socket.io. pass the authenticated user id so the
+    // database entry can be saved successfully (schema requires userId).
     const io = req.app.get("io");
     if (io) {
-      sendProductNotification(io, result);
+      const userId = req.user && req.user.id;
+      if (!userId) {
+        console.warn(
+          "addProduct: no userId available on req.user, notification will not be saved"
+        );
+      }
+      sendProductNotification(io, result, userId);
     }
     
     res.send(result);

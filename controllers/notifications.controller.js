@@ -142,6 +142,43 @@ exports.deleteNotification = async (req, res) => {
   }
 };
 
+// Create a new notification (manual/post)
+// Useful for testing or allowing admins to seed notifications. Normal
+// events (product added, order created etc.) already call the
+// notification service which persists to the database for you.
+exports.createNotification = async (req, res) => {
+  try {
+    const { message, actionType, userId, relatedData } = req.body;
+
+    if (!message || !actionType || !userId) {
+      return res.status(400).json({
+        success: false,
+        message: "message, actionType and userId are required",
+      });
+    }
+
+    const newNotification = new Notification({
+      message,
+      actionType,
+      userId,
+      relatedData,
+    });
+
+    await newNotification.save();
+
+    res.status(201).json({
+      success: true,
+      notification: newNotification,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Error creating notification",
+      error: error.message,
+    });
+  }
+};
+
 // Get notifications by action type
 exports.getNotificationsByType = async (req, res) => {
   try {
