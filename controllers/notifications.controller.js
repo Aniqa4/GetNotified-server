@@ -3,22 +3,14 @@ const Notification = require("../models/notifications");
 // Get all notifications for a user
 exports.getNotifications = async (req, res) => {
   try {
-    if (!req.user || !req.user.id) {
-      return res.status(401).json({
-        success: false,
-        message: "Unauthorized",
-      });
-    }
+    const userId = req.user.id;
+    const { limit = 20, page = 1 } = req.query;
 
-    const parsedLimit = parseInt(req.query.limit) || 20;
-    const parsedPage = parseInt(req.query.page) || 1;
-    const skip = (parsedPage - 1) * parsedLimit;
-
-    const userId = new mongoose.Types.ObjectId(req.user.id);
+    const skip = (page - 1) * limit;
 
     const notifications = await Notification.find({ userId })
       .sort({ createdAt: -1 })
-      .limit(parsedLimit)
+      .limit(parseInt(limit))
       .skip(skip)
       .populate("userId", "name email");
 
@@ -29,13 +21,12 @@ exports.getNotifications = async (req, res) => {
       notifications,
       pagination: {
         total,
-        page: parsedPage,
-        limit: parsedLimit,
-        pages: Math.ceil(total / parsedLimit),
+        page: parseInt(page),
+        limit: parseInt(limit),
+        pages: Math.ceil(total / limit),
       },
     });
   } catch (error) {
-    console.error("Get Notifications Error:", error);
     res.status(500).json({
       success: false,
       message: "Error fetching notifications",
