@@ -180,10 +180,11 @@ exports.addProduct = async (req, res) => {
     // database entry can be saved successfully (schema requires userId).
     const io = req.app.get("io");
     if (io) {
-      const userId = req.user && req.user.id;
+      // JWT payload uses "userId" field, not "id"
+      const userId = req.user && (req.user.userId || req.user.id);
       if (!userId) {
         console.warn(
-          "addProduct: no userId available on req.user, notification will not be saved"
+          "addProduct: no userId available on req.user (expected userId), notification will not be saved"
         );
       }
       await sendProductNotification(io, result, userId);
