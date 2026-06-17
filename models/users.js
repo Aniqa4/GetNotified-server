@@ -6,11 +6,15 @@ const userSchema = new mongoose.Schema(
     name: { type: String, required: true },
     email: { type: String, required: true, unique: true, lowercase: true },
     password: { type: String },
-    googleId: { type: String }, // For Google OAuth
+    googleId: { type: String, index: true },
     authProvider: { type: String, enum: ["local", "google"], default: "local" },
+    profilePicture: { type: String, default: "" },
     phone: { type: String },
     address: { type: String },
     role: { type: String, enum: ["user", "admin"], default: "user" },
+    isEmailVerified: { type: Boolean, default: false },
+    emailVerificationToken: { type: String, select: false },
+    emailVerificationExpires: { type: Date, select: false },
   },
   { timestamps: true }
 );
