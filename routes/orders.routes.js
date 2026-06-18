@@ -2,23 +2,25 @@ const express = require("express");
 const router = express.Router();
 const controller = require("../controllers/orders.controller");
 const authenticateToken = require("../middleware/authenticateToken");
+const authorizeAdmin = require("../middleware/authorizeAdmin");
 const optionalAuth = require("../middleware/optionalAuth");
 
-router.get("/orders", authenticateToken, controller.getOrders);
+// Admin only — list all orders
+router.get("/orders", authenticateToken, authorizeAdmin, controller.getOrders);
 
+// Authenticated — ownership enforced in controller
 router.get("/orders/user/:userId", authenticateToken, controller.getOrdersByUserId);
-
 router.get("/orders/:id", authenticateToken, controller.getOrderById);
 
-// Allow both authenticated and guest users to create orders
+// Guests and authenticated users can place orders
 router.post("/orders", optionalAuth, controller.addOrder);
 
+// Authenticated — ownership enforced in controller
 router.put("/orders/:id", authenticateToken, controller.updateOrder);
 
-router.patch("/orders/:id/status", authenticateToken, controller.updateOrderStatus);
-
-router.patch("/orders/:id/payment", authenticateToken, controller.updatePaymentStatus);
-
-router.delete("/orders/:id", authenticateToken, controller.deleteOrder);
+// Admin only
+router.patch("/orders/:id/status", authenticateToken, authorizeAdmin, controller.updateOrderStatus);
+router.patch("/orders/:id/payment", authenticateToken, authorizeAdmin, controller.updatePaymentStatus);
+router.delete("/orders/:id", authenticateToken, authorizeAdmin, controller.deleteOrder);
 
 module.exports = router;

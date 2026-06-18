@@ -1,28 +1,16 @@
-// In-memory blacklist for revoked access tokens, keyed by jti (JWT ID).
-// Safe with short-lived (15-minute) access tokens — the set stays small
-// and entries are cleaned up before they accumulate.
-const blacklist = new Map(); // jti -> expiresAt (ms)
+const TokenBlacklist = require("../models/tokenBlacklist");
 
-const add = (jti, exp) => {
-  blacklist.set(jti, exp * 1000); // exp is seconds, store as ms
+const add = async (jti, exp) => {
+  try {
+    await TokenBlacklist.create({ jti, expiresAt: new Date(exp * 1000) });
+  } catch (error) {
+    if (error.code !== 11000) console.error("Blacklist add error:", error);
+  }
 };
 
-const has = (jti) => {
-  const expiresAt = blacklist.get(jti);
-  if (!expiresAt) return false;
-  if (Date.now() > expiresAt) {
-    blacklist.delete(jti);
-    return false;
-  }
-  return true;
+const has = async (jti) => {
+  const entry = await TokenBlacklist.findOne({ jti });
+  return !!entry;
 };
-
-// Clean up expired entries every 5 minutes
-setInterval(() => {
-  const now = Date.now();
-  for (const [jti, expiresAt] of blacklist.entries()) {
-    if (now > expiresAt) blacklist.delete(jti);
-  }
-}, 5 * 60 * 1000);
 
 module.exports = { add, has };

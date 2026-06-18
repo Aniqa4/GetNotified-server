@@ -1,21 +1,28 @@
 const jwt = require("jsonwebtoken");
+const { has: isBlacklisted } = require("../utils/tokenBlacklist");
 
-const optionalAuth = (req, res, next) => {
+const optionalAuth = async (req, res, next) => {
   const authHeader = req.headers.authorization;
-  const token = authHeader && authHeader.split(" ")[1]; // Get token from "Bearer token"
+  const token = authHeader && authHeader.split(" ")[1];
 
-  if (token) {
-    jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
-      if (!err) {
-        req.user = user; // If token is valid, attach user to req
-      }
-      // If token is invalid, just continue without user
-      next();
-    });
-  } else {
-    // No token provided, continue as guest
-    next();
+  if (!token) return next();
+
+  let user;
+  try {
+    user = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    return next();
   }
+
+  try {
+    if (!(await isBlacklisted(user.jti))) {
+      req.user = user;
+    }
+  } catch {
+    // blacklist check failed — treat as unauthenticated
+  }
+
+  next();
 };
 
 module.exports = optionalAuth;

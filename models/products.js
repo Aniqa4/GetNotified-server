@@ -26,5 +26,12 @@ productsSchema.virtual("finalPrice").get(function () {
   return this.discountedPrice != null ? this.discountedPrice : this.price;
 });
 
+productsSchema.index({ featured: 1, createdAt: -1 });
+productsSchema.index({ soldCopies: -1 });
+productsSchema.index({ categoryID: 1 });
+productsSchema.index({ subCategoryID: 1 });
+productsSchema.index({ subSubCategoryID: 1 });
+productsSchema.index({ productName: 1 });
+
 const Product = mongoose.model("products", productsSchema);
 module.exports = Product;

@@ -6,6 +6,11 @@ require("dotenv").config();
 const { connectMongoDB } = require("./connectDB");
 const { apiLimiter } = require("./middleware/rateLimiter");
 
+if (!process.env.JWT_SECRET) {
+  console.error("FATAL: JWT_SECRET environment variable is not set");
+  process.exit(1);
+}
+
 const app = express();
 
 const allowedOrigins = process.env.ALLOWED_ORIGINS

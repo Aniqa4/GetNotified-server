@@ -1,5 +1,10 @@
+const mongoose = require("mongoose");
 const Product = require("../models/products");
 const { sendProductNotification } = require("../utils/notificationService");
+
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 // Get all products
 exports.getProducts = async (req, res) => {
@@ -24,7 +29,7 @@ exports.getProduct = async (req, res) => {
 // Search products by name (partial, case-insensitive)
 exports.searchProductsByName = async (req, res) => {
   try {
-    const regex = new RegExp(req.params.name, "i"); // 'i' for case-insensitive
+    const regex = new RegExp(escapeRegex(req.params.name), "i");
     const projection = {
       productName: 1,
       productImage: 1,
@@ -41,10 +46,7 @@ exports.searchProductsByName = async (req, res) => {
       subSubCategoryName: 1,
     };
 
-    const result = await Product.find({ productName: regex }, projection).sort({
-      productName: 1,
-    });
-
+    const result = await Product.find({ productName: regex }, projection).sort({ productName: 1 });
     res.send(result);
   } catch (error) {
     res.status(500).send(error);
@@ -71,10 +73,7 @@ exports.featuredProducts = async (req, res) => {
       featured: 1,
     };
 
-    const result = await Product.find({ featured: true }, projection)
-      .sort({ createdAt: -1 })
-      .limit(5);
-
+    const result = await Product.find({ featured: true }, projection).sort({ createdAt: -1 }).limit(5);
     res.send(result);
   } catch (error) {
     res.status(500).send(error);
@@ -100,10 +99,7 @@ exports.bestSelling = async (req, res) => {
       subSubCategoryName: 1,
     };
 
-    const result = await Product.find({}, projection)
-      .sort({ soldCopies: -1 })
-      .limit(5);
-
+    const result = await Product.find({}, projection).sort({ soldCopies: -1 }).limit(5);
     res.send(result);
   } catch (error) {
     res.status(500).send(error);
@@ -129,10 +125,7 @@ exports.newArrivals = async (req, res) => {
       subSubCategoryName: 1,
     };
 
-    const result = await Product.find({}, projection)
-      .sort({ createdAt: -1 })
-      .limit(5);
-
+    const result = await Product.find({}, projection).sort({ createdAt: -1 }).limit(5);
     res.send(result);
   } catch (error) {
     res.status(500).send(error);
@@ -158,7 +151,6 @@ exports.productsByCategoryId = async (req, res) => {
       subSubCategoryName: 1,
     };
 
-    // Match products whose any category id equals the provided id
     const id = req.params.id;
     const result = await Product.find(
       { $or: [{ categoryID: id }, { subCategoryID: id }, { subSubCategoryID: id }] },
@@ -171,11 +163,11 @@ exports.productsByCategoryId = async (req, res) => {
   }
 };
 
-// Add product
+// Add product — admin only (enforced in route)
 exports.addProduct = async (req, res) => {
   try {
     const result = await Product.create(req.body);
-    const userId = req.user && (req.user.userId || req.user.id);
+    const userId = req.user.userId;
     if (userId) sendProductNotification(result, userId);
     res.send(result);
   } catch (error) {
@@ -183,21 +175,20 @@ exports.addProduct = async (req, res) => {
   }
 };
 
-// Update product by _id
+// Update product by _id — admin only (enforced in route)
 exports.updateProduct = async (req, res) => {
   try {
     const result = await Product.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
       upsert: true,
     });
-
     res.send(result);
   } catch (error) {
     res.status(500).send(error);
   }
 };
 
-// Set featured status (max 5)
+// Set featured status (max 5, enforced atomically) — admin only (enforced in route)
 exports.setFeatured = async (req, res) => {
   try {
     const { featured } = req.body;
@@ -207,31 +198,43 @@ exports.setFeatured = async (req, res) => {
       return res.status(400).send({ error: "featured must be true or false" });
     }
 
-    if (featured) {
-      const count = await Product.countDocuments({ featured: true });
-      if (count >= 5) {
-        return res
-          .status(400)
-          .send({ error: "Cannot have more than 5 featured products" });
-      }
+    if (!featured) {
+      const updatedProduct = await Product.findByIdAndUpdate(productId, { featured: false }, { new: true });
+      if (!updatedProduct) return res.status(404).send({ error: "Product not found" });
+      return res.send(updatedProduct);
     }
 
-    const updatedProduct = await Product.findByIdAndUpdate(
-      productId,
-      { featured },
-      { new: true }
-    );
-
-    if (!updatedProduct)
-      return res.status(404).send({ error: "Product not found" });
-
-    res.send(updatedProduct);
+    // Use a transaction to atomically check the limit and update
+    const session = await mongoose.startSession();
+    try {
+      let updatedProduct;
+      await session.withTransaction(async () => {
+        const count = await Product.countDocuments({ featured: true }, { session });
+        if (count >= 5) {
+          throw Object.assign(new Error("Cannot have more than 5 featured products"), { status: 400 });
+        }
+        updatedProduct = await Product.findByIdAndUpdate(
+          productId,
+          { featured: true },
+          { new: true, session }
+        );
+        if (!updatedProduct) {
+          throw Object.assign(new Error("Product not found"), { status: 404 });
+        }
+      });
+      res.send(updatedProduct);
+    } catch (err) {
+      if (err.status) return res.status(err.status).send({ error: err.message });
+      throw err;
+    } finally {
+      session.endSession();
+    }
   } catch (error) {
     res.status(500).send(error);
   }
 };
 
-// Delete product by _id
+// Delete product by _id — admin only (enforced in route)
 exports.deleteProduct = async (req, res) => {
   try {
     const result = await Product.findByIdAndDelete(req.params.id);

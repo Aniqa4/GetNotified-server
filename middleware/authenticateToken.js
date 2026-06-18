@@ -1,7 +1,7 @@
 const jwt = require("jsonwebtoken");
 const { has: isBlacklisted } = require("../utils/tokenBlacklist");
 
-const authenticateToken = (req, res, next) => {
+const authenticateToken = async (req, res, next) => {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.split(" ")[1];
 
@@ -9,16 +9,23 @@ const authenticateToken = (req, res, next) => {
     return res.status(401).json({ message: "Access token required" });
   }
 
-  jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
-    if (err) {
-      return res.status(403).json({ message: "Invalid or expired token" });
-    }
-    if (isBlacklisted(user.jti)) {
+  let user;
+  try {
+    user = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    return res.status(403).json({ message: "Invalid or expired token" });
+  }
+
+  try {
+    if (await isBlacklisted(user.jti)) {
       return res.status(401).json({ message: "Token has been revoked. Please sign in again." });
     }
-    req.user = user;
-    next();
-  });
+  } catch {
+    return res.status(500).json({ message: "Authentication error" });
+  }
+
+  req.user = user;
+  next();
 };
 
 module.exports = authenticateToken;

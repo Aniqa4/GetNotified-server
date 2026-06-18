@@ -268,9 +268,8 @@ const logout = async (req, res) => {
   try {
     const { refreshToken } = req.body;
 
-    // Blacklist the current access token so it can't be reused before expiry
     if (req.user?.jti && req.user?.exp) {
-      blacklistToken(req.user.jti, req.user.exp);
+      await blacklistToken(req.user.jti, req.user.exp);
     }
 
     if (refreshToken) {
