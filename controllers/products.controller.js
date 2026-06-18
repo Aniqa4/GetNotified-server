@@ -175,21 +175,8 @@ exports.productsByCategoryId = async (req, res) => {
 exports.addProduct = async (req, res) => {
   try {
     const result = await Product.create(req.body);
-    
-    // Emit notification via socket.io. pass the authenticated user id so the
-    // database entry can be saved successfully (schema requires userId).
-    const io = req.app.get("io");
-    if (io) {
-      // JWT payload uses "userId" field, not "id"
-      const userId = req.user && (req.user.userId || req.user.id);
-      if (!userId) {
-        console.warn(
-          "addProduct: no userId available on req.user (expected userId), notification will not be saved"
-        );
-      }
-      await sendProductNotification(io, result, userId);
-    }
-    
+    const userId = req.user && (req.user.userId || req.user.id);
+    if (userId) sendProductNotification(result, userId);
     res.send(result);
   } catch (error) {
     res.status(500).send(error);

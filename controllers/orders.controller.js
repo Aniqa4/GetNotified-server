@@ -90,13 +90,7 @@ exports.addOrder = async (req, res) => {
     const order = new Order(orderData);
 
     const saved = await order.save();
-    
-    // Emit notification via socket.io
-    const io = req.app.get("io");
-    if (io) {
-      sendOrderNotification(io, saved, req.user?.userId);
-    }
-    
+    sendOrderNotification(saved, req.user?.userId);
     res.status(201).send(saved);
   } catch (error) {
     if (error && error.status) return res.status(error.status).send({ message: error.message });
@@ -203,13 +197,7 @@ exports.updateOrderStatus = async (req, res) => {
     }
 
     const saved = await order.save();
-    
-    // Emit notification via socket.io
-    const io = req.app.get("io");
-    if (io) {
-      sendOrderStatusNotification(io, saved, oldStatus, orderStatus, order.userId);
-    }
-    
+    sendOrderStatusNotification(saved, oldStatus, orderStatus, order.userId);
     res.send(saved);
   } catch (error) {
     if (error && error.status) return res.status(error.status).send({ message: error.message });
@@ -240,13 +228,7 @@ exports.updatePaymentStatus = async (req, res) => {
     }
 
     const saved = await order.save();
-    
-    // Emit notification via socket.io
-    const io = req.app.get("io");
-    if (io) {
-      sendPaymentStatusNotification(io, saved, oldPaymentStatus, paymentStatus, order.userId);
-    }
-    
+    sendPaymentStatusNotification(saved, oldPaymentStatus, paymentStatus, order.userId);
     res.send(saved);
   } catch (error) {
     if (error && error.status) return res.status(error.status).send({ message: error.message });
