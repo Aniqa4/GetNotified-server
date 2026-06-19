@@ -53,9 +53,12 @@ app.use(
   swaggerUi.setup(swaggerSpec)
 );
 
-connectMongoDB(
-  `mongodb+srv://${process.env.MongoDB_USER}:${process.env.MongoDB_PASS}@cluster0.9rbemd3.mongodb.net/?appName=Cluster0`
-);
+const dbUrl = `mongodb+srv://${process.env.MongoDB_USER}:${process.env.MongoDB_PASS}@cluster0.9rbemd3.mongodb.net/?appName=Cluster0`;
+
+// Connect before registering routes so the connection is ready for the first request
+connectMongoDB(dbUrl).catch((err) => {
+  console.error("Failed to connect to MongoDB on startup:", err);
+});
 
 app.use(require("./routes/auth.routes"));
 app.use(require("./routes/categories.routes"));
@@ -65,6 +68,21 @@ app.use(require("./routes/notifications.routes"));
 
 app.get("/", (req, res) => {
   res.send("Hello World!");
+});
+
+// Global error handler — must be last middleware
+app.use((err, req, res, next) => {
+  console.error("Unhandled error:", err);
+  res.status(err.status || 500).json({ message: err.message || "Internal server error" });
+});
+
+process.on("unhandledRejection", (reason) => {
+  console.error("Unhandled promise rejection:", reason);
+});
+
+process.on("uncaughtException", (err) => {
+  console.error("Uncaught exception:", err);
+  process.exit(1);
 });
 
 if (require.main === module) {

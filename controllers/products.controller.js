@@ -198,7 +198,7 @@ exports.addProduct = async (req, res) => {
   try {
     const result = await Product.create(req.body);
     const userId = req.user.userId;
-    if (userId) sendProductNotification(result, userId);
+    if (userId) sendProductNotification(result, userId).catch((err) => console.error("sendProductNotification failed:", err));
     res.send(result);
   } catch (error) {
     res.status(500).send(error);
