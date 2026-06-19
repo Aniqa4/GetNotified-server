@@ -19,7 +19,6 @@ async function connectMongoDB(url) {
         serverSelectionTimeoutMS: 10000,
         socketTimeoutMS: 45000,
         connectTimeoutMS: 10000,
-        bufferCommands: false,
       })
       .then((m) => {
         console.log("MongoDB Connected");

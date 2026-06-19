@@ -55,9 +55,15 @@ app.use(
 
 const dbUrl = `mongodb+srv://${process.env.MongoDB_USER}:${process.env.MongoDB_PASS}@cluster0.9rbemd3.mongodb.net/?appName=Cluster0`;
 
-// Connect before registering routes so the connection is ready for the first request
-connectMongoDB(dbUrl).catch((err) => {
-  console.error("Failed to connect to MongoDB on startup:", err);
+// Ensure DB is connected before every request (cached after first connect)
+app.use(async (req, res, next) => {
+  try {
+    await connectMongoDB(dbUrl);
+    next();
+  } catch (err) {
+    console.error("DB connection failed:", err);
+    res.status(503).json({ message: "Database unavailable" });
+  }
 });
 
 app.use(require("./routes/auth.routes"));
