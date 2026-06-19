@@ -119,8 +119,19 @@ exports.addOrder = async (req, res) => {
 // Get all orders — admin only (enforced in route)
 exports.getOrders = async (req, res) => {
   try {
-    const result = await Order.find().sort({ createdAt: -1 });
-    res.send(result);
+    const { page = 1, limit = 20 } = req.query;
+    const skip = (page - 1) * limit;
+
+    const [result, total] = await Promise.all([
+      Order.find().sort({ createdAt: -1 }).skip(skip).limit(parseInt(limit)),
+      Order.countDocuments(),
+    ]);
+
+    res.json({
+      success: true,
+      orders: result,
+      pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / limit) },
+    });
   } catch (error) {
     res.status(500).send(error);
   }
@@ -135,9 +146,21 @@ exports.getOrdersByUserId = async (req, res) => {
       return res.status(403).send({ message: "Access denied" });
     }
 
-    const result = await Order.find({ userId }).sort({ createdAt: -1 });
-    if (result.length === 0) return res.status(404).send({ message: "No orders found for this user" });
-    res.send(result);
+    const { page = 1, limit = 20 } = req.query;
+    const skip = (page - 1) * limit;
+
+    const [result, total] = await Promise.all([
+      Order.find({ userId }).sort({ createdAt: -1 }).skip(skip).limit(parseInt(limit)),
+      Order.countDocuments({ userId }),
+    ]);
+
+    if (total === 0) return res.status(404).send({ message: "No orders found for this user" });
+
+    res.json({
+      success: true,
+      orders: result,
+      pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / limit) },
+    });
   } catch (error) {
     res.status(500).send(error);
   }

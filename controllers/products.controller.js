@@ -9,8 +9,19 @@ function escapeRegex(str) {
 // Get all products
 exports.getProducts = async (req, res) => {
   try {
-    const result = await Product.find();
-    res.send(result);
+    const { page = 1, limit = 20 } = req.query;
+    const skip = (page - 1) * limit;
+
+    const [result, total] = await Promise.all([
+      Product.find().skip(skip).limit(parseInt(limit)),
+      Product.countDocuments(),
+    ]);
+
+    res.json({
+      success: true,
+      products: result,
+      pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / limit) },
+    });
   } catch (error) {
     res.status(500).send(error);
   }
@@ -46,8 +57,19 @@ exports.searchProductsByName = async (req, res) => {
       subSubCategoryName: 1,
     };
 
-    const result = await Product.find({ productName: regex }, projection).sort({ productName: 1 });
-    res.send(result);
+    const { page = 1, limit = 20 } = req.query;
+    const skip = (page - 1) * limit;
+
+    const [result, total] = await Promise.all([
+      Product.find({ productName: regex }, projection).sort({ productName: 1 }).skip(skip).limit(parseInt(limit)),
+      Product.countDocuments({ productName: regex }),
+    ]);
+
+    res.json({
+      success: true,
+      products: result,
+      pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / limit) },
+    });
   } catch (error) {
     res.status(500).send(error);
   }
@@ -152,12 +174,20 @@ exports.productsByCategoryId = async (req, res) => {
     };
 
     const id = req.params.id;
-    const result = await Product.find(
-      { $or: [{ categoryID: id }, { subCategoryID: id }, { subSubCategoryID: id }] },
-      projection
-    );
+    const { page = 1, limit = 20 } = req.query;
+    const skip = (page - 1) * limit;
+    const filter = { $or: [{ categoryID: id }, { subCategoryID: id }, { subSubCategoryID: id }] };
 
-    res.send(result);
+    const [result, total] = await Promise.all([
+      Product.find(filter, projection).skip(skip).limit(parseInt(limit)),
+      Product.countDocuments(filter),
+    ]);
+
+    res.json({
+      success: true,
+      products: result,
+      pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / limit) },
+    });
   } catch (error) {
     res.status(500).send(error);
   }

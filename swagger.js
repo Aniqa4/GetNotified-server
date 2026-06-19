@@ -1,0 +1,217 @@
+const swaggerJsdoc = require("swagger-jsdoc");
+
+const options = {
+  definition: {
+    openapi: "3.0.0",
+    info: {
+      title: "E-Commerce API",
+      version: "1.0.0",
+      description:
+        "REST API for e-commerce platform. Sign in via `/signin` to get an `accessToken`, then click **Authorize** and paste it.",
+    },
+    servers: [
+      { url: "http://localhost:5000", description: "Local" },
+      { url: "https://e-commerce-server2026.vercel.app", description: "Production" },
+    ],
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: "http",
+          scheme: "bearer",
+          bearerFormat: "JWT",
+        },
+      },
+      parameters: {
+        page: {
+          name: "page",
+          in: "query",
+          description: "Page number (starts at 1)",
+          schema: { type: "integer", default: 1, minimum: 1 },
+        },
+        limit: {
+          name: "limit",
+          in: "query",
+          description: "Items per page",
+          schema: { type: "integer", default: 20, minimum: 1 },
+        },
+      },
+      schemas: {
+        Pagination: {
+          type: "object",
+          properties: {
+            total: { type: "integer", example: 100 },
+            page: { type: "integer", example: 1 },
+            limit: { type: "integer", example: 20 },
+            pages: { type: "integer", example: 5 },
+          },
+        },
+        Product: {
+          type: "object",
+          properties: {
+            _id: { type: "string" },
+            productName: { type: "string" },
+            productImage: { type: "string" },
+            price: { type: "number" },
+            discountedPrice: { type: "number", nullable: true },
+            finalPrice: { type: "number" },
+            categoryName: { type: "string" },
+            categoryID: { type: "string" },
+            subCategoryName: { type: "string", nullable: true },
+            subCategoryID: { type: "string", nullable: true },
+            subSubCategoryName: { type: "string", nullable: true },
+            subSubCategoryID: { type: "string", nullable: true },
+            availableCopies: { type: "integer" },
+            soldCopies: { type: "integer", nullable: true },
+            description: { type: "string" },
+            featured: { type: "boolean" },
+            createdAt: { type: "string", format: "date-time" },
+          },
+        },
+        ProductInput: {
+          type: "object",
+          required: ["productName", "productImage", "price", "categoryName", "categoryID", "availableCopies", "description"],
+          properties: {
+            productName: { type: "string" },
+            productImage: { type: "string" },
+            price: { type: "number" },
+            discountedPrice: { type: "number" },
+            categoryName: { type: "string" },
+            categoryID: { type: "string" },
+            subCategoryName: { type: "string" },
+            subCategoryID: { type: "string" },
+            subSubCategoryName: { type: "string" },
+            subSubCategoryID: { type: "string" },
+            availableCopies: { type: "integer" },
+            description: { type: "string" },
+            featured: { type: "boolean" },
+          },
+        },
+        SubSubCategory: {
+          type: "object",
+          properties: {
+            _id: { type: "string" },
+            name: { type: "string" },
+            description: { type: "string" },
+          },
+        },
+        SubCategory: {
+          type: "object",
+          properties: {
+            _id: { type: "string" },
+            name: { type: "string" },
+            description: { type: "string" },
+            subSubCategories: {
+              type: "array",
+              items: { $ref: "#/components/schemas/SubSubCategory" },
+            },
+          },
+        },
+        Category: {
+          type: "object",
+          properties: {
+            _id: { type: "string" },
+            categoryName: { type: "string" },
+            description: { type: "string" },
+            subCategories: {
+              type: "array",
+              items: { $ref: "#/components/schemas/SubCategory" },
+            },
+            createdAt: { type: "string", format: "date-time" },
+          },
+        },
+        OrderItem: {
+          type: "object",
+          properties: {
+            productId: { type: "string" },
+            productName: { type: "string" },
+            price: { type: "number" },
+            quantity: { type: "integer" },
+            finalPrice: { type: "number" },
+          },
+        },
+        Customer: {
+          type: "object",
+          required: ["name", "email"],
+          properties: {
+            name: { type: "string" },
+            email: { type: "string", format: "email" },
+            address: { type: "string" },
+            phone: { type: "string" },
+          },
+        },
+        Order: {
+          type: "object",
+          properties: {
+            _id: { type: "string" },
+            userId: { type: "string" },
+            items: { type: "array", items: { $ref: "#/components/schemas/OrderItem" } },
+            customer: { $ref: "#/components/schemas/Customer" },
+            subtotal: { type: "number" },
+            deliveryCharge: { type: "number" },
+            totalAmount: { type: "number" },
+            paymentStatus: { type: "string", enum: ["pending", "paid", "failed", "refunded"] },
+            orderStatus: { type: "string", enum: ["pending", "processing", "shipped", "delivered", "cancelled"] },
+            paymentMethod: { type: "string" },
+            notes: { type: "string" },
+            isGuest: { type: "boolean" },
+            createdAt: { type: "string", format: "date-time" },
+          },
+        },
+        User: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            name: { type: "string" },
+            email: { type: "string", format: "email" },
+            role: { type: "string", enum: ["user", "admin"] },
+            phone: { type: "string" },
+            address: { type: "string" },
+            profilePicture: { type: "string" },
+            authProvider: { type: "string", enum: ["local", "google"] },
+            isEmailVerified: { type: "boolean" },
+            createdAt: { type: "string", format: "date-time" },
+          },
+        },
+        AuthTokens: {
+          type: "object",
+          properties: {
+            message: { type: "string" },
+            accessToken: { type: "string" },
+            refreshToken: { type: "string" },
+            user: { $ref: "#/components/schemas/User" },
+          },
+        },
+        Notification: {
+          type: "object",
+          properties: {
+            _id: { type: "string" },
+            userId: { type: "string" },
+            message: { type: "string" },
+            actionType: {
+              type: "string",
+              enum: ["product:added", "order:created", "order:statusChanged", "payment:statusChanged", "other"],
+            },
+            isRead: { type: "boolean" },
+            relatedData: {
+              type: "object",
+              properties: {
+                productId: { type: "string" },
+                orderId: { type: "string" },
+                oldStatus: { type: "string" },
+                newStatus: { type: "string" },
+              },
+            },
+            createdAt: { type: "string", format: "date-time" },
+          },
+        },
+        Error: {
+          type: "object",
+          properties: { message: { type: "string" } },
+        },
+      },
+    },
+  },
+  apis: ["./routes/*.js"],
+};
+
+module.exports = swaggerJsdoc(options);

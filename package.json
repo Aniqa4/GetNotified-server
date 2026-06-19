@@ -20,6 +20,8 @@
     "jsonwebtoken": "^9.0.0",
     "mongodb": "^5.9.2",
     "mongoose": "^7.5.1",
-    "nodemailer": "^9.0.1"
+    "nodemailer": "^9.0.1",
+    "swagger-jsdoc": "^6.3.0",
+    "swagger-ui-express": "^5.0.1"
   }
 }

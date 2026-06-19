@@ -3,8 +3,19 @@ const Category = require("../models/categories");
 // Get all categories
 exports.getCategories = async (req, res) => {
   try {
-    const result = await Category.find();
-    res.send(result);
+    const { page = 1, limit = 20 } = req.query;
+    const skip = (page - 1) * limit;
+
+    const [result, total] = await Promise.all([
+      Category.find().skip(skip).limit(parseInt(limit)),
+      Category.countDocuments(),
+    ]);
+
+    res.json({
+      success: true,
+      categories: result,
+      pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / limit) },
+    });
   } catch (error) {
     res.status(500).send(error);
   }
