@@ -18,6 +18,9 @@ router.post("/orders", optionalAuth, controller.addOrder);
 // Authenticated — ownership enforced in controller
 router.put("/orders/:id", authenticateToken, controller.updateOrder);
 
+// Customer can cancel their own pending order
+router.patch("/orders/:id/cancel", authenticateToken, controller.cancelOrder);
+
 // Admin only
 router.patch("/orders/:id/status", authenticateToken, authorizeAdmin, controller.updateOrderStatus);
 router.patch("/orders/:id/payment", authenticateToken, authorizeAdmin, controller.updatePaymentStatus);

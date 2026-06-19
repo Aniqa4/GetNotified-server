@@ -21,6 +21,8 @@ const orderSchema = new mongoose.Schema(
       address: { type: String },
       phone: { type: String },
     },
+    subtotal: { type: Number, required: true },
+    deliveryCharge: { type: Number, default: 0 },
     totalAmount: { type: Number, required: true },
     paymentStatus: {
       type: String,
@@ -39,6 +41,19 @@ const orderSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+orderSchema.set("toJSON", {
+  virtuals: true,
+  transform: (doc, ret) => {
+    if (ret.subtotal == null) {
+      ret.subtotal = (ret.items || []).reduce((sum, item) => sum + (item.finalPrice || 0), 0);
+    }
+    if (ret.deliveryCharge == null) {
+      ret.deliveryCharge = 0;
+    }
+    return ret;
+  },
+});
 
 orderSchema.index({ userId: 1, createdAt: -1 });
 orderSchema.index({ orderStatus: 1 });

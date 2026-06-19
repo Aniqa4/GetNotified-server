@@ -78,19 +78,23 @@ async function applyStockChange(items, sign = -1) {
 // Create order
 exports.addOrder = async (req, res) => {
   try {
-    const { items, customer, paymentMethod, notes } = req.body;
-    const { prepared, total } = await validateAndPrepareItems(items);
+    const { items, customer, paymentMethod, notes, deliveryCharge = 0 } = req.body;
+    const { prepared, total: subtotal } = await validateAndPrepareItems(items);
 
     if (!customer || !customer.name || !customer.email) {
       return res.status(400).send({ message: "Customer name and email are required" });
     }
+
+    const charge = Math.max(0, Number(deliveryCharge) || 0);
 
     await applyStockChange(prepared, -1);
 
     const orderData = {
       items: prepared,
       customer,
-      totalAmount: total,
+      subtotal,
+      deliveryCharge: charge,
+      totalAmount: subtotal + charge,
       paymentMethod,
       notes,
     };
@@ -254,6 +258,29 @@ exports.updatePaymentStatus = async (req, res) => {
     res.send(saved);
   } catch (error) {
     if (error?.status) return res.status(error.status).send({ message: error.message });
+    res.status(500).send(error);
+  }
+};
+
+// Cancel own order — owner only, pending/processing only
+exports.cancelOrder = async (req, res) => {
+  try {
+    const order = await Order.findById(req.params.id);
+    if (!order) return res.status(404).send({ message: "Order not found" });
+
+    if (order.userId?.toString() !== req.user.userId) {
+      return res.status(403).send({ message: "Access denied" });
+    }
+
+    if (!["pending", "processing"].includes(order.orderStatus)) {
+      return res.status(400).send({ message: "Only pending or processing orders can be cancelled" });
+    }
+
+    await applyStockChange(order.items, +1);
+    order.orderStatus = "cancelled";
+    const saved = await order.save();
+    res.send(saved);
+  } catch (error) {
     res.status(500).send(error);
   }
 };
