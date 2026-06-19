@@ -511,7 +511,7 @@ const listUsers = async (req, res) => {
 
     const [users, total] = await Promise.all([
       User.find(filter, { password: 0, emailVerificationToken: 0, emailVerificationExpires: 0 })
-        .sort({ createdAt: -1 })
+        .sort({ role: -1, createdAt: -1 })
         .skip(skip)
         .limit(limit),
       User.countDocuments(filter),
