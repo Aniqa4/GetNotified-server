@@ -76,6 +76,267 @@ const optionalAuth = require("../middleware/optionalAuth");
  *       404:
  *         description: Product not found
  */
+/**
+ * @swagger
+ * /admin/stats/overview:
+ *   get:
+ *     tags: [Orders]
+ *     summary: All-time platform overview — total products, categories, users, successful orders, sales (admin only)
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: All-time counts
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 stats:
+ *                   type: object
+ *                   properties:
+ *                     totalProducts: { type: integer }
+ *                     totalCategories: { type: integer }
+ *                     totalUsers: { type: integer }
+ *                     successfulOrders: { type: integer }
+ *                     totalSales: { type: number }
+ */
+router.get("/admin/stats/overview", authenticateToken, authorizeAdmin, controller.getOverviewStats);
+
+/**
+ * @swagger
+ * /admin/stats:
+ *   get:
+ *     tags: [Orders]
+ *     summary: Time-filtered order stats — ongoing, completed, cancelled orders and sales (admin only)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema: { type: string, enum: [today, week, month, year] }
+ *         description: Preset time range. Omit for all-time.
+ *       - in: query
+ *         name: startDate
+ *         schema: { type: string, format: date }
+ *       - in: query
+ *         name: endDate
+ *         schema: { type: string, format: date }
+ *     responses:
+ *       200:
+ *         description: Order stats for the given period
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 period: { type: string }
+ *                 stats:
+ *                   type: object
+ *                   properties:
+ *                     ongoingOrders: { type: integer }
+ *                     completedOrders: { type: integer }
+ *                     cancelledOrders: { type: integer }
+ *                     totalSales: { type: number }
+ */
+router.get("/admin/stats", authenticateToken, authorizeAdmin, controller.getStats);
+
+/**
+ * @swagger
+ * /admin/stats/revenue-by-category:
+ *   get:
+ *     tags: [Orders]
+ *     summary: Revenue breakdown by category from paid orders (admin only)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema: { type: string, enum: [today, week, month, year] }
+ *       - in: query
+ *         name: startDate
+ *         schema: { type: string, format: date }
+ *       - in: query
+ *         name: endDate
+ *         schema: { type: string, format: date }
+ *     responses:
+ *       200:
+ *         description: Revenue per category sorted by highest revenue
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 period: { type: string }
+ *                 categories:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       _id: { type: string, description: Category name }
+ *                       revenue: { type: number }
+ *                       unitsSold: { type: integer }
+ *                       orderCount: { type: integer }
+ */
+router.get("/admin/stats/revenue-by-category", authenticateToken, authorizeAdmin, controller.revenueByCategory);
+
+/**
+ * @swagger
+ * /admin/stats/top-products:
+ *   get:
+ *     tags: [Orders]
+ *     summary: Top products by revenue or units sold from paid orders (admin only)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: sortBy
+ *         schema: { type: string, enum: [revenue, units], default: revenue }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, default: 10, maximum: 50 }
+ *       - in: query
+ *         name: period
+ *         schema: { type: string, enum: [today, week, month, year] }
+ *       - in: query
+ *         name: startDate
+ *         schema: { type: string, format: date }
+ *       - in: query
+ *         name: endDate
+ *         schema: { type: string, format: date }
+ *     responses:
+ *       200:
+ *         description: Top products ranked by revenue or units sold
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 period: { type: string }
+ *                 sortBy: { type: string }
+ *                 products:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       _id: { type: string }
+ *                       productName: { type: string }
+ *                       revenue: { type: number }
+ *                       unitsSold: { type: integer }
+ */
+router.get("/admin/stats/top-products", authenticateToken, authorizeAdmin, controller.topProducts);
+
+/**
+ * @swagger
+ * /admin/stats/new-users:
+ *   get:
+ *     tags: [Orders]
+ *     summary: New user registrations grouped by day (admin only)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema: { type: string, enum: [today, week, month, year] }
+ *       - in: query
+ *         name: startDate
+ *         schema: { type: string, format: date }
+ *       - in: query
+ *         name: endDate
+ *         schema: { type: string, format: date }
+ *     responses:
+ *       200:
+ *         description: Total new users and daily breakdown
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 period: { type: string }
+ *                 total: { type: integer }
+ *                 byDay:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       _id: { type: string, description: Date (YYYY-MM-DD) }
+ *                       count: { type: integer }
+ */
+router.get("/admin/stats/new-users", authenticateToken, authorizeAdmin, controller.newUsers);
+
+/**
+ * @swagger
+ * /admin/stats/orders-by-day:
+ *   get:
+ *     tags: [Orders]
+ *     summary: Order count and revenue grouped by day (admin only, useful for charts)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema: { type: string, enum: [today, week, month, year] }
+ *       - in: query
+ *         name: startDate
+ *         schema: { type: string, format: date }
+ *       - in: query
+ *         name: endDate
+ *         schema: { type: string, format: date }
+ *     responses:
+ *       200:
+ *         description: Daily orders and revenue (revenue only counts paid orders)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 period: { type: string }
+ *                 byDay:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       _id: { type: string, description: Date (YYYY-MM-DD) }
+ *                       orders: { type: integer }
+ *                       revenue: { type: number }
+ */
+router.get("/admin/stats/orders-by-day", authenticateToken, authorizeAdmin, controller.ordersByDay);
+
+/**
+ * @swagger
+ * /orders/ongoing:
+ *   get:
+ *     tags: [Orders]
+ *     summary: Get all ongoing orders — pending, processing, shipped (admin only, paginated)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - $ref: '#/components/parameters/page'
+ *       - $ref: '#/components/parameters/limit'
+ *     responses:
+ *       200:
+ *         description: Paginated ongoing orders
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 orders:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/Order'
+ *                 pagination:
+ *                   $ref: '#/components/schemas/Pagination'
+ */
+router.get("/orders/ongoing", authenticateToken, authorizeAdmin, controller.getOngoingOrders);
+
 // Admin only — list all orders
 router.get("/orders", authenticateToken, authorizeAdmin, controller.getOrders);
 

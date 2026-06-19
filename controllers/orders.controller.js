@@ -1,9 +1,47 @@
 const Order = require("../models/orders");
 const Product = require("../models/products");
+const Category = require("../models/categories");
+const User = require("../models/users");
 const { sendOrderNotification, sendOrderStatusNotification, sendPaymentStatusNotification } = require("../utils/notificationService");
 
 const ALLOWED_ORDER_STATUSES = ["pending", "processing", "shipped", "delivered", "cancelled"];
 const ALLOWED_PAYMENT_STATUSES = ["pending", "paid", "failed", "refunded"];
+
+function buildDateFilter({ period, startDate, endDate }) {
+  const filter = {};
+  const now = new Date();
+
+  if (period === "today") {
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    filter.createdAt = { $gte: start };
+  } else if (period === "week") {
+    const start = new Date(now);
+    start.setDate(start.getDate() - 7);
+    filter.createdAt = { $gte: start };
+  } else if (period === "month") {
+    const start = new Date(now);
+    start.setDate(start.getDate() - 30);
+    filter.createdAt = { $gte: start };
+  } else if (period === "year") {
+    const start = new Date(now);
+    start.setFullYear(start.getFullYear() - 1);
+    filter.createdAt = { $gte: start };
+  } else if (startDate || endDate) {
+    filter.createdAt = {};
+    if (startDate) filter.createdAt.$gte = new Date(startDate);
+    if (endDate) {
+      const end = new Date(endDate);
+      end.setHours(23, 59, 59, 999);
+      filter.createdAt.$lte = end;
+    }
+  }
+
+  return {
+    filter,
+    label: period || (startDate || endDate ? "custom" : "all-time"),
+  };
+}
 
 // Fetch all items in one query, validate stock, build prepared list
 async function validateAndPrepareItems(items) {
@@ -112,6 +150,203 @@ exports.addOrder = async (req, res) => {
     res.status(201).send(saved);
   } catch (error) {
     if (error?.status) return res.status(error.status).send({ message: error.message });
+    res.status(500).send(error);
+  }
+};
+
+// All-time overview stats (no time filter)
+exports.getOverviewStats = async (req, res) => {
+  try {
+    const [totalProducts, totalCategories, totalUsers, successfulOrders, salesResult] = await Promise.all([
+      Product.countDocuments(),
+      Category.countDocuments(),
+      User.countDocuments(),
+      Order.countDocuments({ orderStatus: "delivered" }),
+      Order.aggregate([
+        { $match: { paymentStatus: "paid" } },
+        { $group: { _id: null, total: { $sum: "$totalAmount" } } },
+      ]),
+    ]);
+
+    res.json({
+      success: true,
+      stats: {
+        totalProducts,
+        totalCategories,
+        totalUsers,
+        successfulOrders,
+        totalSales: salesResult[0]?.total || 0,
+      },
+    });
+  } catch (error) {
+    res.status(500).send(error);
+  }
+};
+
+// Time-filtered dashboard stats (orders and sales only)
+exports.getStats = async (req, res) => {
+  try {
+    const { filter, label } = buildDateFilter(req.query);
+
+    const [ongoingOrders, completedOrders, cancelledOrders, salesResult] = await Promise.all([
+      Order.countDocuments({ ...filter, orderStatus: { $in: ["pending", "processing", "shipped"] } }),
+      Order.countDocuments({ ...filter, orderStatus: "delivered" }),
+      Order.countDocuments({ ...filter, orderStatus: "cancelled" }),
+      Order.aggregate([
+        { $match: { ...filter, paymentStatus: "paid" } },
+        { $group: { _id: null, total: { $sum: "$totalAmount" } } },
+      ]),
+    ]);
+
+    res.json({
+      success: true,
+      period: label,
+      stats: {
+        ongoingOrders,
+        completedOrders,
+        cancelledOrders,
+        totalSales: salesResult[0]?.total || 0,
+      },
+    });
+  } catch (error) {
+    res.status(500).send(error);
+  }
+};
+
+// Revenue breakdown by category (paid orders only)
+exports.revenueByCategory = async (req, res) => {
+  try {
+    const { filter, label } = buildDateFilter(req.query);
+
+    const result = await Order.aggregate([
+      { $match: { ...filter, paymentStatus: "paid" } },
+      { $unwind: "$items" },
+      {
+        $lookup: {
+          from: "products",
+          localField: "items.productId",
+          foreignField: "_id",
+          as: "product",
+        },
+      },
+      { $unwind: "$product" },
+      {
+        $group: {
+          _id: "$product.categoryName",
+          revenue: { $sum: "$items.finalPrice" },
+          unitsSold: { $sum: "$items.quantity" },
+          orders: { $addToSet: "$_id" },
+        },
+      },
+      { $addFields: { orderCount: { $size: "$orders" } } },
+      { $project: { orders: 0 } },
+      { $sort: { revenue: -1 } },
+    ]);
+
+    res.json({ success: true, period: label, categories: result });
+  } catch (error) {
+    res.status(500).send(error);
+  }
+};
+
+// Top products by revenue or units sold (paid orders only)
+exports.topProducts = async (req, res) => {
+  try {
+    const { filter, label } = buildDateFilter(req.query);
+    const sortBy = req.query.sortBy === "units" ? "unitsSold" : "revenue";
+    const limit = Math.min(parseInt(req.query.limit) || 10, 50);
+
+    const result = await Order.aggregate([
+      { $match: { ...filter, paymentStatus: "paid" } },
+      { $unwind: "$items" },
+      {
+        $group: {
+          _id: "$items.productId",
+          productName: { $first: "$items.productName" },
+          revenue: { $sum: "$items.finalPrice" },
+          unitsSold: { $sum: "$items.quantity" },
+        },
+      },
+      { $sort: { [sortBy]: -1 } },
+      { $limit: limit },
+    ]);
+
+    res.json({ success: true, period: label, sortBy, products: result });
+  } catch (error) {
+    res.status(500).send(error);
+  }
+};
+
+// New user registrations grouped by day
+exports.newUsers = async (req, res) => {
+  try {
+    const { filter, label } = buildDateFilter(req.query);
+
+    const [total, byDay] = await Promise.all([
+      User.countDocuments(filter),
+      User.aggregate([
+        { $match: filter },
+        {
+          $group: {
+            _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+            count: { $sum: 1 },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]),
+    ]);
+
+    res.json({ success: true, period: label, total, byDay });
+  } catch (error) {
+    res.status(500).send(error);
+  }
+};
+
+// Orders and revenue grouped by day (for charts)
+exports.ordersByDay = async (req, res) => {
+  try {
+    const { filter, label } = buildDateFilter(req.query);
+
+    const result = await Order.aggregate([
+      { $match: filter },
+      {
+        $group: {
+          _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+          orders: { $sum: 1 },
+          revenue: {
+            $sum: {
+              $cond: [{ $eq: ["$paymentStatus", "paid"] }, "$totalAmount", 0],
+            },
+          },
+        },
+      },
+      { $sort: { _id: 1 } },
+    ]);
+
+    res.json({ success: true, period: label, byDay: result });
+  } catch (error) {
+    res.status(500).send(error);
+  }
+};
+
+// Get ongoing orders (pending, processing, shipped) — admin only (enforced in route)
+exports.getOngoingOrders = async (req, res) => {
+  try {
+    const { page = 1, limit = 20 } = req.query;
+    const skip = (page - 1) * limit;
+    const filter = { orderStatus: { $in: ["pending", "processing", "shipped"] } };
+
+    const [result, total] = await Promise.all([
+      Order.find(filter).sort({ createdAt: -1 }).skip(skip).limit(parseInt(limit)),
+      Order.countDocuments(filter),
+    ]);
+
+    res.json({
+      success: true,
+      orders: result,
+      pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / limit) },
+    });
+  } catch (error) {
     res.status(500).send(error);
   }
 };
