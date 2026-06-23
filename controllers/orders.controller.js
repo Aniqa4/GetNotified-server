@@ -66,9 +66,27 @@ async function validateAndPrepareItems(items) {
     const product = productMap.get(it.productId.toString());
     if (!product) throw { status: 404, message: `Product ${it.productId} not found` };
 
-    const available = product.availableCopies || 0;
+    let available = 0;
+
+    if (product.hasVariants) {
+      if (!it.variantLabel) throw { status: 400, message: `variantLabel required for product "${product.productName}"` };
+      const variant = product.variants.find((v) => v.label === it.variantLabel);
+      if (!variant) throw { status: 400, message: `Variant "${it.variantLabel}" not found in product "${product.productName}"` };
+
+      if (variant.hasSizes) {
+        if (!it.sizeLabel) throw { status: 400, message: `sizeLabel required for variant "${it.variantLabel}"` };
+        const size = variant.sizes.find((s) => s.label === it.sizeLabel);
+        if (!size) throw { status: 400, message: `Size "${it.sizeLabel}" not found in variant "${it.variantLabel}"` };
+        available = size.quantity;
+      } else {
+        available = variant.quantity;
+      }
+    } else {
+      available = product.availableQuantity || 0;
+    }
+
     if (available < it.quantity) {
-      throw { status: 400, message: `Insufficient stock for product ${product.productName}` };
+      throw { status: 400, message: `Insufficient stock for product "${product.productName}"` };
     }
 
     const price = product.discountedPrice != null ? product.discountedPrice : product.price;
@@ -77,6 +95,8 @@ async function validateAndPrepareItems(items) {
     prepared.push({
       productId: product._id,
       productName: product.productName,
+      variantLabel: it.variantLabel || null,
+      sizeLabel: it.sizeLabel || null,
       price,
       quantity: it.quantity,
       finalPrice,
@@ -88,29 +108,54 @@ async function validateAndPrepareItems(items) {
   return { prepared, total };
 }
 
-// Bulk update stock for all items in one operation
+// Update stock for all items — handles both regular and variant products
 async function applyStockChange(items, sign = -1) {
   if (!items || items.length === 0) return;
 
-  const ops = items.map((it) => ({
-    updateOne: {
-      filter: { _id: it.productId },
-      update: [
-        {
-          $set: {
-            availableCopies: {
-              $max: [0, { $add: [{ $ifNull: ["$availableCopies", 0] }, sign * it.quantity] }],
-            },
-            soldCopies: {
-              $max: [0, { $add: [{ $ifNull: ["$soldCopies", 0] }, sign * -1 * it.quantity] }],
+  const regularItems = items.filter((it) => !it.variantLabel);
+  const variantItems = items.filter((it) => it.variantLabel);
+
+  // Regular products — single bulk operation
+  if (regularItems.length > 0) {
+    const ops = regularItems.map((it) => ({
+      updateOne: {
+        filter: { _id: it.productId },
+        update: [
+          {
+            $set: {
+              availableQuantity: {
+                $max: [0, { $add: [{ $ifNull: ["$availableQuantity", 0] }, sign * it.quantity] }],
+              },
+              soldQuantity: {
+                $max: [0, { $add: [{ $ifNull: ["$soldQuantity", 0] }, sign * -1 * it.quantity] }],
+              },
             },
           },
-        },
-      ],
-    },
-  }));
+        ],
+      },
+    }));
+    await Product.bulkWrite(ops);
+  }
 
-  await Product.bulkWrite(ops);
+  // Variant products — load, update in memory, save (triggers availableQuantity recompute)
+  for (const it of variantItems) {
+    const product = await Product.findById(it.productId);
+    if (!product) continue;
+
+    const variant = product.variants.find((v) => v.label === it.variantLabel);
+    if (!variant) continue;
+
+    if (variant.hasSizes && it.sizeLabel) {
+      const size = variant.sizes.find((s) => s.label === it.sizeLabel);
+      if (size) size.quantity = Math.max(0, (size.quantity || 0) + sign * it.quantity);
+    } else {
+      variant.quantity = Math.max(0, (variant.quantity || 0) + sign * it.quantity);
+    }
+
+    product.soldQuantity = Math.max(0, (product.soldQuantity || 0) + sign * -1 * it.quantity);
+    product.markModified("variants");
+    await product.save();
+  }
 }
 
 // Create order

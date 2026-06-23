@@ -4,6 +4,8 @@ const orderItemSchema = new mongoose.Schema(
   {
     productId: { type: mongoose.Schema.Types.ObjectId, ref: "products", required: true },
     productName: { type: String, required: true },
+    variantLabel: { type: String, default: null },
+    sizeLabel: { type: String, default: null },
     price: { type: Number, required: true },
     quantity: { type: Number, required: true, min: 1 },
     finalPrice: { type: Number, required: true },

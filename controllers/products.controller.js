@@ -18,6 +18,13 @@ async function deleteCloudinaryImages(images) {
   }
 }
 
+function computeAvailableQuantity(variants) {
+  return variants.reduce((sum, v) => {
+    if (v.hasSizes) return sum + v.sizes.reduce((s, sz) => s + (sz.quantity || 0), 0);
+    return sum + (v.quantity || 0);
+  }, 0);
+}
+
 // Get all products
 exports.getProducts = async (req, res) => {
   try {
@@ -59,8 +66,10 @@ exports.searchProductsByName = async (req, res) => {
       price: 1,
       discountedPrice: 1,
       finalPrice: 1,
-      availableCopies: 1,
-      soldCopies: 1,
+      availableQuantity: 1,
+      soldQuantity: 1,
+      hasVariants: 1,
+      variants: 1,
       categoryID: 1,
       categoryName: 1,
       subCategoryID: 1,
@@ -96,8 +105,10 @@ exports.featuredProducts = async (req, res) => {
       price: 1,
       discountedPrice: 1,
       finalPrice: 1,
-      availableCopies: 1,
-      soldCopies: 1,
+      availableQuantity: 1,
+      soldQuantity: 1,
+      hasVariants: 1,
+      variants: 1,
       categoryID: 1,
       categoryName: 1,
       subCategoryID: 1,
@@ -123,8 +134,8 @@ exports.bestSelling = async (req, res) => {
       price: 1,
       discountedPrice: 1,
       finalPrice: 1,
-      soldCopies: 1,
-      availableCopies: 1,
+      soldQuantity: 1,
+      availableQuantity: 1,
       categoryID: 1,
       categoryName: 1,
       subCategoryID: 1,
@@ -133,7 +144,7 @@ exports.bestSelling = async (req, res) => {
       subSubCategoryName: 1,
     };
 
-    const result = await Product.find({}, projection).sort({ soldCopies: -1 }).limit(5);
+    const result = await Product.find({}, projection).sort({ soldQuantity: -1 }).limit(5);
     res.send(result);
   } catch (error) {
     res.status(500).send(error);
@@ -149,8 +160,8 @@ exports.newArrivals = async (req, res) => {
       price: 1,
       discountedPrice: 1,
       finalPrice: 1,
-      soldCopies: 1,
-      availableCopies: 1,
+      soldQuantity: 1,
+      availableQuantity: 1,
       categoryID: 1,
       categoryName: 1,
       subCategoryID: 1,
@@ -175,8 +186,8 @@ exports.productsByCategoryId = async (req, res) => {
       price: 1,
       discountedPrice: 1,
       finalPrice: 1,
-      soldCopies: 1,
-      availableCopies: 1,
+      soldQuantity: 1,
+      availableQuantity: 1,
       categoryID: 1,
       categoryName: 1,
       subCategoryID: 1,
@@ -217,6 +228,11 @@ function parseProductImage(value) {
 exports.addProduct = async (req, res) => {
   try {
     const body = { ...req.body, productImage: parseProductImage(req.body.productImage) };
+
+    if (body.hasVariants && Array.isArray(body.variants) && body.variants.length > 0) {
+      body.availableQuantity = computeAvailableQuantity(body.variants);
+    }
+
     const result = await Product.create(body);
     const userId = req.user.userId;
     if (userId) sendProductNotification(result, userId).catch((err) => console.error("sendProductNotification failed:", err));
@@ -236,12 +252,25 @@ exports.updateProduct = async (req, res) => {
     const existing = await Product.findById(req.params.id);
     if (!existing) return res.status(404).json({ message: "Product not found" });
 
-    // Delete only images that were removed (in old array but not in new array)
+    // Delete removed product-level images
     if (body.productImage && existing.productImage) {
       const newImages = Array.isArray(body.productImage) ? body.productImage : [body.productImage];
       const oldImages = Array.isArray(existing.productImage) ? existing.productImage : [existing.productImage];
       const removed = oldImages.filter((url) => !newImages.includes(url));
       if (removed.length) await deleteCloudinaryImages(removed);
+    }
+
+    // Delete removed variant images
+    if (Array.isArray(body.variants)) {
+      const newVariantImages = body.variants.map((v) => v.image).filter(Boolean);
+      const oldVariantImages = existing.variants.map((v) => v.image).filter(Boolean);
+      const removedVariantImages = oldVariantImages.filter((url) => !newVariantImages.includes(url));
+      if (removedVariantImages.length) await deleteCloudinaryImages(removedVariantImages);
+
+      // Recompute availableQuantity from new variants
+      if (body.hasVariants || existing.hasVariants) {
+        body.availableQuantity = computeAvailableQuantity(body.variants);
+      }
     }
 
     const result = await Product.findByIdAndUpdate(req.params.id, body, { new: true });
@@ -303,9 +332,10 @@ exports.deleteProduct = async (req, res) => {
     const product = await Product.findByIdAndDelete(req.params.id);
     if (!product) return res.status(404).json({ message: "Product not found" });
 
-    if (product.productImage) {
-      await deleteCloudinaryImages(product.productImage);
-    }
+    if (product.productImage?.length) await deleteCloudinaryImages(product.productImage);
+
+    const variantImages = (product.variants || []).map((v) => v.image).filter(Boolean);
+    if (variantImages.length) await deleteCloudinaryImages(variantImages);
 
     res.json(product);
   } catch (error) {
