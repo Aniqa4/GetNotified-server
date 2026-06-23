@@ -193,10 +193,19 @@ exports.productsByCategoryId = async (req, res) => {
   }
 };
 
+function parseProductImage(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value === "string") {
+    try { return JSON.parse(value); } catch { return [value]; }
+  }
+  return value;
+}
+
 // Add product — admin only (enforced in route)
 exports.addProduct = async (req, res) => {
   try {
-    const result = await Product.create(req.body);
+    const body = { ...req.body, productImage: parseProductImage(req.body.productImage) };
+    const result = await Product.create(body);
     const userId = req.user.userId;
     if (userId) sendProductNotification(result, userId).catch((err) => console.error("sendProductNotification failed:", err));
     res.send(result);
@@ -208,7 +217,10 @@ exports.addProduct = async (req, res) => {
 // Update product by _id — admin only (enforced in route)
 exports.updateProduct = async (req, res) => {
   try {
-    const result = await Product.findByIdAndUpdate(req.params.id, req.body, {
+    const body = req.body.productImage !== undefined
+      ? { ...req.body, productImage: parseProductImage(req.body.productImage) }
+      : req.body;
+    const result = await Product.findByIdAndUpdate(req.params.id, body, {
       new: true,
       upsert: true,
     });
