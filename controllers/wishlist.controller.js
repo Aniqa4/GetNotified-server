@@ -1,7 +1,7 @@
 const Wishlist = require("../models/wishlist");
 const Product = require("../models/products");
 
-const WISHLIST_PRODUCT_FIELDS = { productName: 1, productImage: 1, price: 1, discountedPrice: 1 };
+const WISHLIST_PRODUCT_FIELDS = { productName: 1, productImage: 1, price: 1, discountedPrice: 1, availableQuantity: 1 };
 
 exports.getWishlist = async (req, res) => {
   try {

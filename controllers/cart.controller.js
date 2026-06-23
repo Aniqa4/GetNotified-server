@@ -49,6 +49,7 @@ async function buildEnrichedItems(cartItems) {
       variantLabel: item.variantLabel,
       sizeLabel: item.sizeLabel,
       quantity: item.quantity,
+      availableStock: getAvailableStock(product, item.variantLabel, item.sizeLabel),
       finalPrice: effectivePrice * item.quantity,
     };
   }).filter(Boolean);

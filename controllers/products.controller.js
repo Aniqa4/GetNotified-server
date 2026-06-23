@@ -12,6 +12,7 @@ const LIST_PROJECTION = {
   productImage: 1,
   price: 1,
   discountedPrice: 1,
+  availableQuantity: 1,
 };
 
 async function deleteCloudinaryImages(images) {
