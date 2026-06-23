@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Product = require("../models/products");
 const { sendProductNotification } = require("../utils/notificationService");
+const { cloudinary } = require("../utils/cloudinary");
 
 function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -279,8 +280,21 @@ exports.setFeatured = async (req, res) => {
 // Delete product by _id — admin only (enforced in route)
 exports.deleteProduct = async (req, res) => {
   try {
-    const result = await Product.findByIdAndDelete(req.params.id);
-    res.send(result);
+    const product = await Product.findByIdAndDelete(req.params.id);
+    if (!product) return res.status(404).json({ message: "Product not found" });
+
+    if (product.productImage) {
+      // e.g. https://res.cloudinary.com/<cloud>/image/upload/v1782241685/products/abc123.jpg
+      const base = `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/`;
+      if (product.productImage.startsWith(base)) {
+        const withoutBase = product.productImage.slice(base.length); // "v1782241685/products/abc123.jpg"
+        const withoutVersion = withoutBase.replace(/^v\d+\//, "");   // "products/abc123.jpg"
+        const publicId = withoutVersion.replace(/\.[^.]+$/, "");     // "products/abc123"
+        await cloudinary.uploader.destroy(publicId);
+      }
+    }
+
+    res.json(product);
   } catch (error) {
     res.status(500).send(error);
   }
