@@ -7,13 +7,6 @@ function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-const LIST_PROJECTION = {
-  productName: 1,
-  productImage: 1,
-  price: 1,
-  discountedPrice: 1,
-  availableQuantity: 1,
-};
 
 async function deleteCloudinaryImages(images) {
   const base = `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/`;
@@ -40,7 +33,7 @@ exports.getProducts = async (req, res) => {
     const skip = (page - 1) * limit;
 
     const [result, total] = await Promise.all([
-      Product.find({}, LIST_PROJECTION).skip(skip).limit(parseInt(limit)),
+      Product.find().skip(skip).limit(parseInt(limit)),
       Product.countDocuments(),
     ]);
 
@@ -72,7 +65,7 @@ exports.searchProductsByName = async (req, res) => {
     const skip = (page - 1) * limit;
 
     const [result, total] = await Promise.all([
-      Product.find({ productName: regex }, LIST_PROJECTION).sort({ productName: 1 }).skip(skip).limit(parseInt(limit)),
+      Product.find({ productName: regex }).sort({ productName: 1 }).skip(skip).limit(parseInt(limit)),
       Product.countDocuments({ productName: regex }),
     ]);
 
@@ -89,7 +82,7 @@ exports.searchProductsByName = async (req, res) => {
 // Get featured products (max 5)
 exports.featuredProducts = async (req, res) => {
   try {
-    const result = await Product.find({ featured: true }, LIST_PROJECTION).sort({ createdAt: -1 }).limit(5);
+    const result = await Product.find({ featured: true }).sort({ createdAt: -1 }).limit(5);
     res.send(result);
   } catch (error) {
     res.status(500).send(error);
@@ -99,7 +92,7 @@ exports.featuredProducts = async (req, res) => {
 // Best selling
 exports.bestSelling = async (req, res) => {
   try {
-    const result = await Product.find({}, LIST_PROJECTION).sort({ soldQuantity: -1 }).limit(5);
+    const result = await Product.find().sort({ soldQuantity: -1 }).limit(5);
     res.send(result);
   } catch (error) {
     res.status(500).send(error);
@@ -109,7 +102,7 @@ exports.bestSelling = async (req, res) => {
 // New arrivals (latest added)
 exports.newArrivals = async (req, res) => {
   try {
-    const result = await Product.find({}, LIST_PROJECTION).sort({ createdAt: -1 }).limit(5);
+    const result = await Product.find().sort({ createdAt: -1 }).limit(5);
     res.send(result);
   } catch (error) {
     res.status(500).send(error);
@@ -125,7 +118,7 @@ exports.productsByCategoryId = async (req, res) => {
     const filter = { $or: [{ categoryID: id }, { subCategoryID: id }, { subSubCategoryID: id }] };
 
     const [result, total] = await Promise.all([
-      Product.find(filter, LIST_PROJECTION).skip(skip).limit(parseInt(limit)),
+      Product.find(filter).skip(skip).limit(parseInt(limit)),
       Product.countDocuments(filter),
     ]);
 
