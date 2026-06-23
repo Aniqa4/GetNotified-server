@@ -7,6 +7,17 @@ function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+async function deleteCloudinaryImages(images) {
+  const base = `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/`;
+  const urls = Array.isArray(images) ? images : [images];
+  for (const url of urls) {
+    if (typeof url === "string" && url.startsWith(base)) {
+      const publicId = url.slice(base.length).replace(/^v\d+\//, "").replace(/\.[^.]+$/, "");
+      try { await cloudinary.uploader.destroy(publicId); } catch {}
+    }
+  }
+}
+
 // Get all products
 exports.getProducts = async (req, res) => {
   try {
@@ -225,15 +236,12 @@ exports.updateProduct = async (req, res) => {
     const existing = await Product.findById(req.params.id);
     if (!existing) return res.status(404).json({ message: "Product not found" });
 
-    // Delete old Cloudinary image if productImage is being replaced
-    if (body.productImage && existing.productImage && body.productImage !== existing.productImage) {
-      const base = `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/`;
-      if (existing.productImage.startsWith(base)) {
-        const withoutBase = existing.productImage.slice(base.length);
-        const withoutVersion = withoutBase.replace(/^v\d+\//, "");
-        const publicId = withoutVersion.replace(/\.[^.]+$/, "");
-        await cloudinary.uploader.destroy(publicId);
-      }
+    // Delete only images that were removed (in old array but not in new array)
+    if (body.productImage && existing.productImage) {
+      const newImages = Array.isArray(body.productImage) ? body.productImage : [body.productImage];
+      const oldImages = Array.isArray(existing.productImage) ? existing.productImage : [existing.productImage];
+      const removed = oldImages.filter((url) => !newImages.includes(url));
+      if (removed.length) await deleteCloudinaryImages(removed);
     }
 
     const result = await Product.findByIdAndUpdate(req.params.id, body, { new: true });
@@ -296,14 +304,7 @@ exports.deleteProduct = async (req, res) => {
     if (!product) return res.status(404).json({ message: "Product not found" });
 
     if (product.productImage) {
-      // e.g. https://res.cloudinary.com/<cloud>/image/upload/v1782241685/products/abc123.jpg
-      const base = `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/`;
-      if (product.productImage.startsWith(base)) {
-        const withoutBase = product.productImage.slice(base.length); // "v1782241685/products/abc123.jpg"
-        const withoutVersion = withoutBase.replace(/^v\d+\//, "");   // "products/abc123.jpg"
-        const publicId = withoutVersion.replace(/\.[^.]+$/, "");     // "products/abc123"
-        await cloudinary.uploader.destroy(publicId);
-      }
+      await deleteCloudinaryImages(product.productImage);
     }
 
     res.json(product);
