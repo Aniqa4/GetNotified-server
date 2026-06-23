@@ -7,6 +7,13 @@ function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+const LIST_PROJECTION = {
+  productName: 1,
+  productImage: 1,
+  price: 1,
+  discountedPrice: 1,
+};
+
 async function deleteCloudinaryImages(images) {
   const base = `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/`;
   const urls = Array.isArray(images) ? images : [images];
@@ -32,7 +39,7 @@ exports.getProducts = async (req, res) => {
     const skip = (page - 1) * limit;
 
     const [result, total] = await Promise.all([
-      Product.find().skip(skip).limit(parseInt(limit)),
+      Product.find({}, LIST_PROJECTION).skip(skip).limit(parseInt(limit)),
       Product.countDocuments(),
     ]);
 
@@ -60,29 +67,11 @@ exports.getProduct = async (req, res) => {
 exports.searchProductsByName = async (req, res) => {
   try {
     const regex = new RegExp(escapeRegex(req.params.name), "i");
-    const projection = {
-      productName: 1,
-      productImage: 1,
-      price: 1,
-      discountedPrice: 1,
-      finalPrice: 1,
-      availableQuantity: 1,
-      soldQuantity: 1,
-      hasVariants: 1,
-      variants: 1,
-      categoryID: 1,
-      categoryName: 1,
-      subCategoryID: 1,
-      subCategoryName: 1,
-      subSubCategoryID: 1,
-      subSubCategoryName: 1,
-    };
-
     const { page = 1, limit = 20 } = req.query;
     const skip = (page - 1) * limit;
 
     const [result, total] = await Promise.all([
-      Product.find({ productName: regex }, projection).sort({ productName: 1 }).skip(skip).limit(parseInt(limit)),
+      Product.find({ productName: regex }, LIST_PROJECTION).sort({ productName: 1 }).skip(skip).limit(parseInt(limit)),
       Product.countDocuments({ productName: regex }),
     ]);
 
@@ -99,26 +88,7 @@ exports.searchProductsByName = async (req, res) => {
 // Get featured products (max 5)
 exports.featuredProducts = async (req, res) => {
   try {
-    const projection = {
-      productName: 1,
-      productImage: 1,
-      price: 1,
-      discountedPrice: 1,
-      finalPrice: 1,
-      availableQuantity: 1,
-      soldQuantity: 1,
-      hasVariants: 1,
-      variants: 1,
-      categoryID: 1,
-      categoryName: 1,
-      subCategoryID: 1,
-      subCategoryName: 1,
-      subSubCategoryID: 1,
-      subSubCategoryName: 1,
-      featured: 1,
-    };
-
-    const result = await Product.find({ featured: true }, projection).sort({ createdAt: -1 }).limit(5);
+    const result = await Product.find({ featured: true }, LIST_PROJECTION).sort({ createdAt: -1 }).limit(5);
     res.send(result);
   } catch (error) {
     res.status(500).send(error);
@@ -128,23 +98,7 @@ exports.featuredProducts = async (req, res) => {
 // Best selling
 exports.bestSelling = async (req, res) => {
   try {
-    const projection = {
-      productName: 1,
-      productImage: 1,
-      price: 1,
-      discountedPrice: 1,
-      finalPrice: 1,
-      soldQuantity: 1,
-      availableQuantity: 1,
-      categoryID: 1,
-      categoryName: 1,
-      subCategoryID: 1,
-      subCategoryName: 1,
-      subSubCategoryID: 1,
-      subSubCategoryName: 1,
-    };
-
-    const result = await Product.find({}, projection).sort({ soldQuantity: -1 }).limit(5);
+    const result = await Product.find({}, LIST_PROJECTION).sort({ soldQuantity: -1 }).limit(5);
     res.send(result);
   } catch (error) {
     res.status(500).send(error);
@@ -154,23 +108,7 @@ exports.bestSelling = async (req, res) => {
 // New arrivals (latest added)
 exports.newArrivals = async (req, res) => {
   try {
-    const projection = {
-      productName: 1,
-      productImage: 1,
-      price: 1,
-      discountedPrice: 1,
-      finalPrice: 1,
-      soldQuantity: 1,
-      availableQuantity: 1,
-      categoryID: 1,
-      categoryName: 1,
-      subCategoryID: 1,
-      subCategoryName: 1,
-      subSubCategoryID: 1,
-      subSubCategoryName: 1,
-    };
-
-    const result = await Product.find({}, projection).sort({ createdAt: -1 }).limit(5);
+    const result = await Product.find({}, LIST_PROJECTION).sort({ createdAt: -1 }).limit(5);
     res.send(result);
   } catch (error) {
     res.status(500).send(error);
@@ -180,29 +118,13 @@ exports.newArrivals = async (req, res) => {
 // Products by category (_id of category)
 exports.productsByCategoryId = async (req, res) => {
   try {
-    const projection = {
-      productName: 1,
-      productImage: 1,
-      price: 1,
-      discountedPrice: 1,
-      finalPrice: 1,
-      soldQuantity: 1,
-      availableQuantity: 1,
-      categoryID: 1,
-      categoryName: 1,
-      subCategoryID: 1,
-      subCategoryName: 1,
-      subSubCategoryID: 1,
-      subSubCategoryName: 1,
-    };
-
     const id = req.params.id;
     const { page = 1, limit = 20 } = req.query;
     const skip = (page - 1) * limit;
     const filter = { $or: [{ categoryID: id }, { subCategoryID: id }, { subSubCategoryID: id }] };
 
     const [result, total] = await Promise.all([
-      Product.find(filter, projection).skip(skip).limit(parseInt(limit)),
+      Product.find(filter, LIST_PROJECTION).skip(skip).limit(parseInt(limit)),
       Product.countDocuments(filter),
     ]);
 

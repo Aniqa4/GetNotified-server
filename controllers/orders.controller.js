@@ -67,11 +67,14 @@ async function validateAndPrepareItems(items) {
     if (!product) throw { status: 404, message: `Product ${it.productId} not found` };
 
     let available = 0;
+    let productImage = product.productImage?.[0] || null;
 
     if (product.hasVariants) {
       if (!it.variantLabel) throw { status: 400, message: `variantLabel required for product "${product.productName}"` };
       const variant = product.variants.find((v) => v.label === it.variantLabel);
       if (!variant) throw { status: 400, message: `Variant "${it.variantLabel}" not found in product "${product.productName}"` };
+
+      if (variant.image) productImage = variant.image;
 
       if (variant.hasSizes) {
         if (!it.sizeLabel) throw { status: 400, message: `sizeLabel required for variant "${it.variantLabel}"` };
@@ -95,6 +98,7 @@ async function validateAndPrepareItems(items) {
     prepared.push({
       productId: product._id,
       productName: product.productName,
+      productImage,
       variantLabel: it.variantLabel || null,
       sizeLabel: it.sizeLabel || null,
       price,

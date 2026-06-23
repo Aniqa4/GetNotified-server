@@ -59,6 +59,8 @@ const optionalAuth = require("../middleware/optionalAuth");
  *                   properties:
  *                     productId: { type: string }
  *                     quantity: { type: integer, minimum: 1 }
+ *                     variantLabel: { type: string, description: "Required when product hasVariants is true", example: "Red" }
+ *                     sizeLabel: { type: string, description: "Required when variant hasSizes is true", example: "M" }
  *               customer:
  *                 $ref: '#/components/schemas/Customer'
  *               paymentMethod: { type: string }
@@ -425,6 +427,8 @@ router.get("/orders/user/:userId", authenticateToken, controller.getOrdersByUser
  *                   properties:
  *                     productId: { type: string }
  *                     quantity: { type: integer }
+ *                     variantLabel: { type: string, description: "Required when product hasVariants is true", example: "Red" }
+ *                     sizeLabel: { type: string, description: "Required when variant hasSizes is true", example: "M" }
  *               customer:
  *                 $ref: '#/components/schemas/Customer'
  *               paymentMethod: { type: string }

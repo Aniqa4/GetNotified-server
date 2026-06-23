@@ -151,11 +151,27 @@ const options = {
             createdAt: { type: "string", format: "date-time" },
           },
         },
+        CartItem: {
+          type: "object",
+          properties: {
+            _id: { type: "string" },
+            productId: { type: "string" },
+            productName: { type: "string" },
+            productImage: { type: "string", nullable: true },
+            price: { type: "number", description: "Original price" },
+            discountedPrice: { type: "number", nullable: true, description: "Discounted price if applicable" },
+            variantLabel: { type: "string", nullable: true, example: "Red" },
+            sizeLabel: { type: "string", nullable: true, example: "M" },
+            quantity: { type: "integer" },
+            finalPrice: { type: "number", description: "Effective price × quantity" },
+          },
+        },
         OrderItem: {
           type: "object",
           properties: {
             productId: { type: "string" },
             productName: { type: "string" },
+            productImage: { type: "string", nullable: true, description: "Variant image if applicable, otherwise first product image" },
             variantLabel: { type: "string", nullable: true, example: "Red" },
             sizeLabel: { type: "string", nullable: true, example: "M" },
             price: { type: "number" },
