@@ -17,7 +17,7 @@ const app = express();
 
 const allowedOrigins = process.env.ALLOWED_ORIGINS
   ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim())
-  : ["http://localhost:3000", "http://localhost:5173", "https://e-commerce-server2026.vercel.app", "https://e-commerce-client-alpha-blush.vercel.app"];
+  : ["http://localhost:3000", "http://localhost:5173", "https://e-commerce-server-lemon-nu.vercel.app", "https://e-commerce-client-alpha-blush.vercel.app"];
 
 const port = process.env.PORT || 5000;
 

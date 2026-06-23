@@ -4,12 +4,12 @@ const isProd = process.env.NODE_ENV === "production";
 
 const servers = isProd
   ? [
-      { url: "https://e-commerce-server2026.vercel.app", description: "Production" },
+      { url: "https://e-commerce-server-lemon-nu.vercel.app", description: "Production" },
       { url: "http://localhost:5000", description: "Local" },
     ]
   : [
       { url: "http://localhost:5000", description: "Local" },
-      { url: "https://e-commerce-server2026.vercel.app", description: "Production" },
+      { url: "https://e-commerce-server-lemon-nu.vercel.app", description: "Production" },
     ];
 
 const options = {
