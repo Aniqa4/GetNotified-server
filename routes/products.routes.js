@@ -3,6 +3,7 @@ const router = express.Router();
 const controller = require("../controllers/products.controller");
 const authenticateToken = require("../middleware/authenticateToken");
 const authorizeAdmin = require("../middleware/authorizeAdmin");
+const { upload } = require("../utils/cloudinary");
 
 /**
  * @swagger
@@ -174,6 +175,63 @@ router.get("/new-arrivals", controller.newArrivals);
  *                   $ref: '#/components/schemas/Pagination'
  */
 router.get("/products-by-category/:id", controller.productsByCategoryId);
+
+/**
+ * @swagger
+ * /upload-image:
+ *   post:
+ *     tags: [Products]
+ *     summary: Upload up to 5 product images to Cloudinary (admin only)
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required: [images]
+ *             properties:
+ *               images:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   format: binary
+ *                 description: Image files (jpg, jpeg, png, webp — max 5 MB each, up to 5 files)
+ *     responses:
+ *       200:
+ *         description: Images uploaded successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 urls:
+ *                   type: array
+ *                   items:
+ *                     type: string
+ *                   description: Cloudinary URLs to store as productImage
+ *       400:
+ *         description: No files provided or invalid file type
+ *       500:
+ *         description: Upload failed
+ */
+router.post(
+  "/upload-image",
+  authenticateToken,
+  authorizeAdmin,
+  (req, res, next) => {
+    upload.array("images", 5)(req, res, (err) => {
+      if (err) return res.status(400).json({ error: err.message });
+      next();
+    });
+  },
+  (req, res) => {
+    if (!req.files || req.files.length === 0)
+      return res.status(400).json({ error: "No image files provided" });
+    res.json({ urls: req.files.map((f) => f.path) });
+  }
+);
 
 /**
  * @swagger
