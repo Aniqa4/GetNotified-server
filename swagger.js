@@ -1,5 +1,17 @@
 const swaggerJsdoc = require("swagger-jsdoc");
 
+const isProd = process.env.NODE_ENV === "production";
+
+const servers = isProd
+  ? [
+      { url: "https://e-commerce-server2026.vercel.app", description: "Production" },
+      { url: "http://localhost:5000", description: "Local" },
+    ]
+  : [
+      { url: "http://localhost:5000", description: "Local" },
+      { url: "https://e-commerce-server2026.vercel.app", description: "Production" },
+    ];
+
 const options = {
   definition: {
     openapi: "3.0.0",
@@ -9,10 +21,7 @@ const options = {
       description:
         "REST API for e-commerce platform. Sign in via `/signin` to get an `accessToken`, then click **Authorize** and paste it.",
     },
-    servers: [
-      { url: "http://localhost:5000", description: "Local" },
-      { url: "https://e-commerce-server2026.vercel.app", description: "Production" },
-    ],
+    servers,
     components: {
       securitySchemes: {
         bearerAuth: {
