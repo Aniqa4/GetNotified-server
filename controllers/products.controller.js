@@ -221,10 +221,22 @@ exports.updateProduct = async (req, res) => {
     const body = req.body.productImage !== undefined
       ? { ...req.body, productImage: parseProductImage(req.body.productImage) }
       : req.body;
-    const result = await Product.findByIdAndUpdate(req.params.id, body, {
-      new: true,
-      upsert: true,
-    });
+
+    const existing = await Product.findById(req.params.id);
+    if (!existing) return res.status(404).json({ message: "Product not found" });
+
+    // Delete old Cloudinary image if productImage is being replaced
+    if (body.productImage && existing.productImage && body.productImage !== existing.productImage) {
+      const base = `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/`;
+      if (existing.productImage.startsWith(base)) {
+        const withoutBase = existing.productImage.slice(base.length);
+        const withoutVersion = withoutBase.replace(/^v\d+\//, "");
+        const publicId = withoutVersion.replace(/\.[^.]+$/, "");
+        await cloudinary.uploader.destroy(publicId);
+      }
+    }
+
+    const result = await Product.findByIdAndUpdate(req.params.id, body, { new: true });
     res.send(result);
   } catch (error) {
     res.status(500).send(error);
