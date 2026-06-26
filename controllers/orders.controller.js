@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Order = require("../models/orders");
 const Product = require("../models/products");
 const Category = require("../models/categories");
@@ -44,7 +45,7 @@ function buildDateFilter({ period, startDate, endDate }) {
 }
 
 // Fetch all items in one query, validate stock, build prepared list
-async function validateAndPrepareItems(items) {
+async function validateAndPrepareItems(items, session) {
   if (!items || !Array.isArray(items) || items.length === 0) {
     throw { status: 400, message: "Order must include at least one item" };
   }
@@ -56,7 +57,7 @@ async function validateAndPrepareItems(items) {
   }
 
   const productIds = items.map((it) => it.productId);
-  const products = await Product.find({ _id: { $in: productIds } });
+  const products = await Product.find({ _id: { $in: productIds } }).session(session);
   const productMap = new Map(products.map((p) => [p._id.toString(), p]));
 
   let total = 0;
@@ -89,7 +90,7 @@ async function validateAndPrepareItems(items) {
     }
 
     if (available < it.quantity) {
-      throw { status: 400, message: `Insufficient stock for product "${product.productName}"` };
+      throw { status: 400, message: `Only ${available} pcs available for "${product.productName}"` };
     }
 
     const price = product.discountedPrice != null ? product.discountedPrice : product.price;
@@ -113,7 +114,7 @@ async function validateAndPrepareItems(items) {
 }
 
 // Update stock for all items — handles both regular and variant products
-async function applyStockChange(items, sign = -1) {
+async function applyStockChange(items, sign = -1, session) {
   if (!items || items.length === 0) return;
 
   const regularItems = items.filter((it) => !it.variantLabel);
@@ -138,12 +139,12 @@ async function applyStockChange(items, sign = -1) {
         ],
       },
     }));
-    await Product.bulkWrite(ops);
+    await Product.bulkWrite(ops, { session });
   }
 
   // Variant products — load, update in memory, save (triggers availableQuantity recompute)
   for (const it of variantItems) {
-    const product = await Product.findById(it.productId);
+    const product = await Product.findById(it.productId).session(session);
     if (!product) continue;
 
     const variant = product.variants.find((v) => v.label === it.variantLabel);
@@ -158,48 +159,56 @@ async function applyStockChange(items, sign = -1) {
 
     product.soldQuantity = Math.max(0, (product.soldQuantity || 0) + sign * -1 * it.quantity);
     product.markModified("variants");
-    await product.save();
+    await product.save({ session });
   }
 }
 
 // Create order
 exports.addOrder = async (req, res) => {
+  const { items, customer, paymentMethod, notes, deliveryCharge = 0 } = req.body;
+
+  if (!customer || !customer.name || !customer.email) {
+    return res.status(400).send({ message: "Customer name and email are required" });
+  }
+
+  const session = await mongoose.startSession();
   try {
-    const { items, customer, paymentMethod, notes, deliveryCharge = 0 } = req.body;
-    const { prepared, total: subtotal } = await validateAndPrepareItems(items);
+    let saved;
 
-    if (!customer || !customer.name || !customer.email) {
-      return res.status(400).send({ message: "Customer name and email are required" });
-    }
+    await session.withTransaction(async () => {
+      const { prepared, total: subtotal } = await validateAndPrepareItems(items, session);
+      const charge = Math.max(0, Number(deliveryCharge) || 0);
 
-    const charge = Math.max(0, Number(deliveryCharge) || 0);
+      await applyStockChange(prepared, -1, session);
 
-    await applyStockChange(prepared, -1);
+      const orderData = {
+        items: prepared,
+        customer,
+        subtotal,
+        deliveryCharge: charge,
+        totalAmount: subtotal + charge,
+        paymentMethod,
+        notes,
+      };
 
-    const orderData = {
-      items: prepared,
-      customer,
-      subtotal,
-      deliveryCharge: charge,
-      totalAmount: subtotal + charge,
-      paymentMethod,
-      notes,
-    };
+      if (req.user?.userId) {
+        orderData.userId = req.user.userId;
+        orderData.isGuest = false;
+      } else {
+        orderData.isGuest = true;
+      }
 
-    if (req.user?.userId) {
-      orderData.userId = req.user.userId;
-      orderData.isGuest = false;
-    } else {
-      orderData.isGuest = true;
-    }
+      const order = new Order(orderData);
+      saved = await order.save({ session });
+    });
 
-    const order = new Order(orderData);
-    const saved = await order.save();
     sendOrderNotification(saved, req.user?.userId);
     res.status(201).send(saved);
   } catch (error) {
     if (error?.status) return res.status(error.status).send({ message: error.message });
     res.status(500).send(error);
+  } finally {
+    session.endSession();
   }
 };
 

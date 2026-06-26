@@ -56,6 +56,10 @@ productsSchema.virtual("finalPrice").get(function () {
   return this.discountedPrice != null ? this.discountedPrice : this.price;
 });
 
+productsSchema.virtual("inStock").get(function () {
+  return (this.availableQuantity || 0) > 0;
+});
+
 productsSchema.index({ featured: 1, createdAt: -1 });
 productsSchema.index({ soldQuantity: -1 });
 productsSchema.index({ categoryID: 1 });
