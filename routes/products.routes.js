@@ -178,6 +178,60 @@ router.get("/products-by-category/:id", controller.productsByCategoryId);
 
 /**
  * @swagger
+ * /admin/products:
+ *   get:
+ *     tags: [Products]
+ *     summary: Get all products with stock info (admin only)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - $ref: '#/components/parameters/page'
+ *       - $ref: '#/components/parameters/limit'
+ *     responses:
+ *       200:
+ *         description: Paginated product list including availableQuantity and soldQuantity
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 products:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/Product'
+ *                 pagination:
+ *                   $ref: '#/components/schemas/Pagination'
+ */
+router.get("/admin/products", authenticateToken, authorizeAdmin, controller.adminGetProducts);
+
+/**
+ * @swagger
+ * /admin/products/{id}:
+ *   get:
+ *     tags: [Products]
+ *     summary: Get a product by ID with stock info (admin only)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: Full product including availableQuantity and soldQuantity
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Product'
+ *       404:
+ *         description: Product not found
+ */
+router.get("/admin/products/:id", authenticateToken, authorizeAdmin, controller.adminGetProduct);
+
+/**
+ * @swagger
  * /upload-image:
  *   post:
  *     tags: [Products]

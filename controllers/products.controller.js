@@ -26,6 +26,29 @@ function computeAvailableQuantity(variants) {
   }, 0);
 }
 
+const EXCLUDE_CATEGORY = { categoryName: 0, categoryID: 0, subCategoryName: 0, subCategoryID: 0, subSubCategoryName: 0, subSubCategoryID: 0 };
+
+function toPublicProduct(doc) {
+  const obj = doc.toObject ? doc.toObject({ virtuals: true }) : { ...doc };
+  delete obj.availableQuantity;
+  delete obj.soldQuantity;
+  if (Array.isArray(obj.variants)) {
+    obj.variants = obj.variants.map((v) => {
+      const stripped = { ...v };
+      delete stripped.quantity;
+      if (Array.isArray(stripped.sizes)) {
+        stripped.sizes = stripped.sizes.map((sz) => {
+          const s = { ...sz };
+          delete s.quantity;
+          return s;
+        });
+      }
+      return stripped;
+    });
+  }
+  return obj;
+}
+
 // Get all products
 exports.getProducts = async (req, res) => {
   try {
@@ -33,13 +56,13 @@ exports.getProducts = async (req, res) => {
     const skip = (page - 1) * limit;
 
     const [result, total] = await Promise.all([
-      Product.find().skip(skip).limit(parseInt(limit)),
+      Product.find({}, EXCLUDE_CATEGORY).skip(skip).limit(parseInt(limit)),
       Product.countDocuments(),
     ]);
 
     res.json({
       success: true,
-      products: result,
+      products: result.map(toPublicProduct),
       pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / limit) },
     });
   } catch (error) {
@@ -51,7 +74,7 @@ exports.getProducts = async (req, res) => {
 exports.getProduct = async (req, res) => {
   try {
     const result = await Product.findById(req.params.id);
-    res.send(result);
+    res.send(result ? toPublicProduct(result) : null);
   } catch (error) {
     res.status(500).send(error);
   }
@@ -65,13 +88,13 @@ exports.searchProductsByName = async (req, res) => {
     const skip = (page - 1) * limit;
 
     const [result, total] = await Promise.all([
-      Product.find({ productName: regex }).sort({ productName: 1 }).skip(skip).limit(parseInt(limit)),
+      Product.find({ productName: regex }, EXCLUDE_CATEGORY).sort({ productName: 1 }).skip(skip).limit(parseInt(limit)),
       Product.countDocuments({ productName: regex }),
     ]);
 
     res.json({
       success: true,
-      products: result,
+      products: result.map(toPublicProduct),
       pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / limit) },
     });
   } catch (error) {
@@ -82,8 +105,8 @@ exports.searchProductsByName = async (req, res) => {
 // Get featured products (max 5)
 exports.featuredProducts = async (req, res) => {
   try {
-    const result = await Product.find({ featured: true }).sort({ createdAt: -1 }).limit(5);
-    res.send(result);
+    const result = await Product.find({ featured: true }, EXCLUDE_CATEGORY).sort({ createdAt: -1 }).limit(5);
+    res.send(result.map(toPublicProduct));
   } catch (error) {
     res.status(500).send(error);
   }
@@ -92,8 +115,8 @@ exports.featuredProducts = async (req, res) => {
 // Best selling
 exports.bestSelling = async (req, res) => {
   try {
-    const result = await Product.find().sort({ soldQuantity: -1 }).limit(5);
-    res.send(result);
+    const result = await Product.find({}, EXCLUDE_CATEGORY).sort({ soldQuantity: -1 }).limit(5);
+    res.send(result.map(toPublicProduct));
   } catch (error) {
     res.status(500).send(error);
   }
@@ -102,8 +125,8 @@ exports.bestSelling = async (req, res) => {
 // New arrivals (latest added)
 exports.newArrivals = async (req, res) => {
   try {
-    const result = await Product.find().sort({ createdAt: -1 }).limit(5);
-    res.send(result);
+    const result = await Product.find({}, EXCLUDE_CATEGORY).sort({ createdAt: -1 }).limit(5);
+    res.send(result.map(toPublicProduct));
   } catch (error) {
     res.status(500).send(error);
   }
@@ -118,8 +141,29 @@ exports.productsByCategoryId = async (req, res) => {
     const filter = { $or: [{ categoryID: id }, { subCategoryID: id }, { subSubCategoryID: id }] };
 
     const [result, total] = await Promise.all([
-      Product.find(filter).skip(skip).limit(parseInt(limit)),
+      Product.find(filter, EXCLUDE_CATEGORY).skip(skip).limit(parseInt(limit)),
       Product.countDocuments(filter),
+    ]);
+
+    res.json({
+      success: true,
+      products: result.map(toPublicProduct),
+      pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / limit) },
+    });
+  } catch (error) {
+    res.status(500).send(error);
+  }
+};
+
+// Admin-only: full product list including stock fields
+exports.adminGetProducts = async (req, res) => {
+  try {
+    const { page = 1, limit = 20 } = req.query;
+    const skip = (page - 1) * limit;
+
+    const [result, total] = await Promise.all([
+      Product.find({}, EXCLUDE_CATEGORY).skip(skip).limit(parseInt(limit)),
+      Product.countDocuments(),
     ]);
 
     res.json({
@@ -127,6 +171,17 @@ exports.productsByCategoryId = async (req, res) => {
       products: result,
       pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / limit) },
     });
+  } catch (error) {
+    res.status(500).send(error);
+  }
+};
+
+// Admin-only: full product detail including stock fields
+exports.adminGetProduct = async (req, res) => {
+  try {
+    const result = await Product.findById(req.params.id);
+    if (!result) return res.status(404).json({ message: "Product not found" });
+    res.send(result);
   } catch (error) {
     res.status(500).send(error);
   }
