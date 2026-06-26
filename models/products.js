@@ -5,8 +5,12 @@ const sizeSchema = new mongoose.Schema(
     label: { type: String, required: true },
     quantity: { type: Number, required: true, min: 0, default: 0 },
   },
-  { _id: false }
+  { _id: false, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );
+
+sizeSchema.virtual("inStock").get(function () {
+  return (this.quantity || 0) > 0;
+});
 
 const variantSchema = new mongoose.Schema(
   {
@@ -16,8 +20,13 @@ const variantSchema = new mongoose.Schema(
     sizes: { type: [sizeSchema], default: [] },
     quantity: { type: Number, min: 0, default: 0 },
   },
-  { _id: false }
+  { _id: false, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );
+
+variantSchema.virtual("inStock").get(function () {
+  if (this.hasSizes) return this.sizes.some((s) => (s.quantity || 0) > 0);
+  return (this.quantity || 0) > 0;
+});
 
 const productsSchema = new mongoose.Schema(
   {
