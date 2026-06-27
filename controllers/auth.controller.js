@@ -132,6 +132,12 @@ const signIn = async (req, res) => {
       });
     }
 
+    if (!user.isEmailVerified) {
+      return res.status(403).json({
+        message: "Please verify your email before logging in. Check your inbox or request a new verification link.",
+      });
+    }
+
     const { token: accessToken } = generateAccessToken(user._id, user.email, user.role);
     const refreshToken = await createRefreshToken(
       user._id,

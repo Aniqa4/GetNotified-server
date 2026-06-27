@@ -156,6 +156,44 @@ router.delete("/cart/items/:itemId", authenticateToken, controller.removeCartIte
  *     responses:
  *       200:
  *         description: Paginated list of carts
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 carts:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       _id: { type: string }
+ *                       userId:
+ *                         type: object
+ *                         properties:
+ *                           _id: { type: string }
+ *                           name: { type: string }
+ *                           email: { type: string }
+ *                       items:
+ *                         type: array
+ *                         items:
+ *                           type: object
+ *                           properties:
+ *                             _id: { type: string }
+ *                             productId:
+ *                               type: object
+ *                               properties:
+ *                                 _id: { type: string }
+ *                                 productName: { type: string }
+ *                                 productImage: { type: array, items: { type: string } }
+ *                                 price: { type: number }
+ *                                 discountedPrice: { type: number, nullable: true }
+ *                             variantLabel: { type: string, nullable: true }
+ *                             sizeLabel: { type: string, nullable: true }
+ *                             quantity: { type: integer }
+ *                       updatedAt: { type: string, format: date-time }
+ *                 pagination:
+ *                   $ref: '#/components/schemas/Pagination'
  */
 router.get("/admin/carts", authenticateToken, authorizeAdmin, controller.adminGetCarts);
 

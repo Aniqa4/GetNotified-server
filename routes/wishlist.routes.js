@@ -95,6 +95,37 @@ router.delete("/wishlist/items/:productId", authenticateToken, controller.remove
  *     responses:
  *       200:
  *         description: Paginated list of wishlists
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 wishlists:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       _id: { type: string }
+ *                       userId:
+ *                         type: object
+ *                         properties:
+ *                           _id: { type: string }
+ *                           name: { type: string }
+ *                           email: { type: string }
+ *                       productIds:
+ *                         type: array
+ *                         items:
+ *                           type: object
+ *                           properties:
+ *                             _id: { type: string }
+ *                             productName: { type: string }
+ *                             productImage: { type: array, items: { type: string } }
+ *                             price: { type: number }
+ *                             discountedPrice: { type: number, nullable: true }
+ *                       updatedAt: { type: string, format: date-time }
+ *                 pagination:
+ *                   $ref: '#/components/schemas/Pagination'
  */
 router.get("/admin/wishlists", authenticateToken, authorizeAdmin, controller.adminGetWishlists);
 
