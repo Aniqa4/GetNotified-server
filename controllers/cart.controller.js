@@ -171,3 +171,29 @@ exports.clearCart = async (req, res) => {
     res.status(500).send(error);
   }
 };
+
+exports.adminGetCarts = async (req, res) => {
+  try {
+    const { page = 1, limit = 20 } = req.query;
+    const skip = (page - 1) * limit;
+    const filter = { "items.0": { $exists: true } };
+
+    const [carts, total] = await Promise.all([
+      Cart.find(filter)
+        .populate("userId", "name email")
+        .populate("items.productId", "productName productImage price discountedPrice")
+        .sort({ updatedAt: -1 })
+        .skip(skip)
+        .limit(parseInt(limit)),
+      Cart.countDocuments(filter),
+    ]);
+
+    res.json({
+      success: true,
+      carts,
+      pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / limit) },
+    });
+  } catch (error) {
+    res.status(500).send(error);
+  }
+};

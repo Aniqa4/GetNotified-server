@@ -46,3 +46,29 @@ exports.removeFromWishlist = async (req, res) => {
     res.status(500).send(error);
   }
 };
+
+exports.adminGetWishlists = async (req, res) => {
+  try {
+    const { page = 1, limit = 20 } = req.query;
+    const skip = (page - 1) * limit;
+    const filter = { "productIds.0": { $exists: true } };
+
+    const [wishlists, total] = await Promise.all([
+      Wishlist.find(filter)
+        .populate("userId", "name email")
+        .populate("productIds", "productName productImage price discountedPrice")
+        .sort({ updatedAt: -1 })
+        .skip(skip)
+        .limit(parseInt(limit)),
+      Wishlist.countDocuments(filter),
+    ]);
+
+    res.json({
+      success: true,
+      wishlists,
+      pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / limit) },
+    });
+  } catch (error) {
+    res.status(500).send(error);
+  }
+};

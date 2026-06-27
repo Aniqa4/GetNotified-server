@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const controller = require("../controllers/cart.controller");
 const authenticateToken = require("../middleware/authenticateToken");
+const authorizeAdmin = require("../middleware/authorizeAdmin");
 
 /**
  * @swagger
@@ -140,5 +141,22 @@ router.post("/cart/items", authenticateToken, controller.addToCart);
  */
 router.put("/cart/items/:itemId", authenticateToken, controller.updateCartItem);
 router.delete("/cart/items/:itemId", authenticateToken, controller.removeCartItem);
+
+/**
+ * @swagger
+ * /admin/carts:
+ *   get:
+ *     tags: [Cart]
+ *     summary: Get all non-empty user carts with user and product details (admin only)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - $ref: '#/components/parameters/page'
+ *       - $ref: '#/components/parameters/limit'
+ *     responses:
+ *       200:
+ *         description: Paginated list of carts
+ */
+router.get("/admin/carts", authenticateToken, authorizeAdmin, controller.adminGetCarts);
 
 module.exports = router;

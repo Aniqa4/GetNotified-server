@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const controller = require("../controllers/wishlist.controller");
 const authenticateToken = require("../middleware/authenticateToken");
+const authorizeAdmin = require("../middleware/authorizeAdmin");
 
 /**
  * @swagger
@@ -79,5 +80,22 @@ router.post("/wishlist/items", authenticateToken, controller.addToWishlist);
  *         description: Wishlist not found
  */
 router.delete("/wishlist/items/:productId", authenticateToken, controller.removeFromWishlist);
+
+/**
+ * @swagger
+ * /admin/wishlists:
+ *   get:
+ *     tags: [Wishlist]
+ *     summary: Get all non-empty user wishlists with user and product details (admin only)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - $ref: '#/components/parameters/page'
+ *       - $ref: '#/components/parameters/limit'
+ *     responses:
+ *       200:
+ *         description: Paginated list of wishlists
+ */
+router.get("/admin/wishlists", authenticateToken, authorizeAdmin, controller.adminGetWishlists);
 
 module.exports = router;
