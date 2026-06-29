@@ -43,4 +43,32 @@ const sendVerificationEmail = async (email, name, token) => {
   });
 };
 
-module.exports = { sendVerificationEmail };
+const sendPasswordResetEmail = async (email, name, token, resetUrl) => {
+  if (!isConfigured()) {
+    console.warn("[Email] SMTP not configured — skipping password reset email for:", email);
+    return;
+  }
+
+  await createTransporter().sendMail({
+    from: `"${process.env.SMTP_FROM_NAME || "Shop"}" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
+    to: email,
+    subject: "Reset your password",
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px">
+        <h2 style="margin-bottom:8px">Hi ${name},</h2>
+        <p>We received a request to reset your password. Click the button below to choose a new one.</p>
+        <a href="${resetUrl}"
+           style="display:inline-block;margin:16px 0;padding:12px 28px;background:#111;color:#fff;text-decoration:none;border-radius:6px;font-weight:600">
+          Reset Password
+        </a>
+        <p style="color:#666;font-size:13px">This link expires in 1 hour.</p>
+        <p style="color:#999;font-size:12px">
+          If you didn't request a password reset, you can safely ignore this email.
+          Your password will not change.
+        </p>
+      </div>
+    `,
+  });
+};
+
+module.exports = { sendVerificationEmail, sendPasswordResetEmail };

@@ -4,7 +4,7 @@ const RefreshToken = require("../models/refreshTokens");
 const jwt = require("jsonwebtoken");
 const { OAuth2Client } = require("google-auth-library");
 const { add: blacklistToken } = require("../utils/tokenBlacklist");
-const { sendVerificationEmail } = require("../utils/emailService");
+const { sendVerificationEmail, sendPasswordResetEmail } = require("../utils/emailService");
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -448,6 +448,87 @@ const changePassword = async (req, res) => {
   }
 };
 
+// ─── Forgot Password ──────────────────────────────────────────────────────────
+
+const forgotPassword = async (req, res) => {
+  try {
+    const { email, appType } = req.body;
+    if (!email) return res.status(400).json({ message: "Email is required" });
+
+    // Always respond with success to prevent user enumeration
+    const genericResponse = res.status(200).json({
+      message: "If an account with that email exists, a password reset link has been sent.",
+    });
+
+    const user = await User.findOne({ email: email.toLowerCase() });
+    if (!user) return genericResponse;
+
+    // Google-only accounts have no password to reset
+    if (user.authProvider === "google" && !user.password) return genericResponse;
+
+    const rawToken = crypto.randomBytes(32).toString("hex");
+    user.passwordResetToken = hashToken(rawToken);
+    user.passwordResetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+    await user.save();
+
+    const baseUrl =
+      appType === "admin"
+        ? process.env.ADMIN_URL || process.env.CLIENT_URL
+        : process.env.CLIENT_URL;
+    const resetUrl = `${baseUrl}/reset-password?token=${rawToken}`;
+
+    sendPasswordResetEmail(user.email, user.name, rawToken, resetUrl).catch((err) =>
+      console.error("[Email] Password reset send failed:", err.message)
+    );
+
+    return genericResponse;
+  } catch (error) {
+    console.error("Forgot Password Error:", error);
+    res.status(500).json({ message: "Server error during password reset request" });
+  }
+};
+
+// ─── Reset Password ───────────────────────────────────────────────────────────
+
+const resetPassword = async (req, res) => {
+  try {
+    const { token } = req.params;
+    const { password, confirmPassword } = req.body;
+
+    if (!token) return res.status(400).json({ message: "Reset token is required" });
+    if (!password || !confirmPassword) {
+      return res.status(400).json({ message: "Password and confirmation are required" });
+    }
+    if (password !== confirmPassword) {
+      return res.status(400).json({ message: "Passwords do not match" });
+    }
+    const passwordError = validatePassword(password);
+    if (passwordError) return res.status(400).json({ message: passwordError });
+
+    const user = await User.findOne({
+      passwordResetToken: hashToken(token),
+      passwordResetExpires: { $gt: new Date() },
+    }).select("+passwordResetToken +passwordResetExpires");
+
+    if (!user) {
+      return res.status(400).json({ message: "Invalid or expired password reset link" });
+    }
+
+    user.password = password;
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+    await user.save();
+
+    // Invalidate all sessions after password reset
+    await RefreshToken.deleteMany({ userId: user._id });
+
+    res.status(200).json({ message: "Password reset successfully. Please sign in with your new password." });
+  } catch (error) {
+    console.error("Reset Password Error:", error);
+    res.status(500).json({ message: "Server error during password reset" });
+  }
+};
+
 // ─── Admin: User Management ───────────────────────────────────────────────────
 
 const addAdmin = async (req, res) => {
@@ -544,6 +625,8 @@ module.exports = {
   getProfile,
   updateProfile,
   changePassword,
+  forgotPassword,
+  resetPassword,
   addAdmin,
   removeAdmin,
   listUsers,

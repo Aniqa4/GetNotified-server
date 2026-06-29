@@ -131,6 +131,57 @@ router.post("/refresh-token", authLimiter, controller.refreshAccessToken);
 
 /**
  * @swagger
+ * /forgot-password:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Request a password reset email
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [email]
+ *             properties:
+ *               email: { type: string, format: email }
+ *               appType: { type: string, enum: [admin], description: "Pass 'admin' to send link pointing to admin panel" }
+ *     responses:
+ *       200:
+ *         description: Reset email sent if account exists (always returns 200 to prevent enumeration)
+ */
+router.post("/forgot-password", authLimiter, controller.forgotPassword);
+
+/**
+ * @swagger
+ * /reset-password/{token}:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Reset password using the token from the reset email
+ *     parameters:
+ *       - in: path
+ *         name: token
+ *         required: true
+ *         schema: { type: string }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [password, confirmPassword]
+ *             properties:
+ *               password: { type: string, minLength: 8 }
+ *               confirmPassword: { type: string }
+ *     responses:
+ *       200:
+ *         description: Password reset successfully
+ *       400:
+ *         description: Invalid/expired token or validation error
+ */
+router.post("/reset-password/:token", authLimiter, controller.resetPassword);
+
+/**
+ * @swagger
  * /verify-email/{token}:
  *   get:
  *     tags: [Auth]
